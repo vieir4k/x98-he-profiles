@@ -375,12 +375,13 @@ function ProfileX98FnPage(){
         d.jsxs("section",{className:"attackshark-fn-presets","aria-label":pt?"Atalhos Fn":"Fn shortcuts",children:[
             d.jsxs("div",{children:[
                 d.jsx("strong",{children:pt?"Atalhos Fn + F1–F4":"Fn + F1–F4 shortcuts"}),
-                d.jsx("small",{children:readOnly?(pt?"Conecte por USB para alterar.":"Connect via USB to make changes."):hasShortcuts?(pt?"Ativo: troca de perfis 1–4":"Active: switch profiles 1–4"):(pt?"Escolha as funções dessas quatro teclas.":"Choose what these four keys do.")})
+                d.jsx("small",{children:readOnly?(pt?"Conecte por USB para alterar.":"Connect via USB to make changes."):hasShortcuts?(pt?"Perfis 1 a 4":"Profiles 1 to 4"):(pt?"Troca de perfis desativada":"Profile switching off")})
             ]}),
-            d.jsxs("div",{className:"attackshark-fn-actions",children:[
-                d.jsx("button",{type:"button",disabled:busy||readOnly,onClick:()=>{setMessage("");setMode("factory")},children:pt?"Padrão":"Factory"}),
-                d.jsx("button",{type:"button",disabled:busy||readOnly,onClick:()=>{setMessage("");setMode("profiles")},children:pt?"Trocar perfis":"Switch profiles"})
-            ]}),
+            d.jsxs("button",{type:"button",role:"switch","aria-checked":hasShortcuts,className:"attackshark-fn-toggle",
+                disabled:busy||readOnly,onClick:()=>{setMessage("");setMode(hasShortcuts?"factory":"profiles")},children:[
+                    d.jsx("span",{className:"attackshark-fn-toggle-track","aria-hidden":true}),
+                    d.jsx("span",{children:pt?"Trocar perfis":"Switch profiles"})
+                ]}),
             mode&&d.jsxs("div",{className:"attackshark-fn-confirm",children:[
                 d.jsx("p",{children:mode==="factory"?(pt?"Restaurar as funções de fábrica de Fn + F1–F4?":"Restore the factory functions for Fn + F1–F4?"):(pt?"Substituir Fn + F1–F4 pelos atalhos dos perfis 1–4?":"Assign Fn + F1–F4 to profiles 1–4?")}),
                 d.jsx("button",{type:"button",disabled:busy,onClick:()=>setMode(null),children:pt?"Cancelar":"Cancel"}),
