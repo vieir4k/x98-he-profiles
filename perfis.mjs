@@ -276,19 +276,15 @@ export function mountProfiles(host, target) {
     const panel = document.createElement("div");
     panel.className = "attackshark-slots";
     panel.innerHTML = `
-        <header><h1>Perfis do teclado</h1><div class="slot-actions"><button type="button" data-import>Importar backup</button><button type="button" data-export>Exportar os quatro slots</button></div></header>
+        <header>
+            <div><h1>Perfis do teclado</h1><p>O teclado tem 4 slots na memória interna. Com os atalhos Fn configurados, você pode trocar de slot mesmo com o driver fechado.</p></div>
+            <div class="slot-actions"><button type="button" data-import>Importar backup dos 4 slots</button><button type="button" data-export>Exportar os 4 slots</button></div>
+        </header>
+        <p class="slot-guide"><strong>Importe no slot desejado.</strong> O JSON substitui o backup daquele slot. Para gravar no teclado, ative o slot e use <strong>Restaurar no teclado</strong>.</p>
         <table><thead><tr><th scope="col">Slot</th><th scope="col">Nome</th><th scope="col">Estado</th><th scope="col">Ações</th></tr></thead><tbody></tbody></table>
-        <section class="attackshark-profile-library" aria-labelledby="catalog-heading">
-            <header>
-                <div><h2 id="catalog-heading">Biblioteca no PC</h2><p>Guarde perfis aqui e escolha quais vão para os quatro slots do teclado.</p></div>
-                <div class="slot-actions"><button type="button" data-catalog-import>Importar perfil</button><button type="button" data-catalog-export>Exportar biblioteca</button></div>
-            </header>
-            <div class="library-tools"><label>Buscar perfil <input type="search" data-search></label></div>
-            <p class="library-empty" hidden></p>
-            <table data-catalog-table><thead><tr><th scope="col">Nome</th><th scope="col">Backup</th><th scope="col">Ações</th></tr></thead><tbody data-catalog></tbody></table>
-        </section>
         <div class="slot-confirm" hidden><p></p><button type="button" data-cancel>Cancelar</button><button type="button" data-continue>Confirmar</button></div>
         <p role="status" class="slot-status"></p>
+        <footer><button type="button" data-catalog-export hidden>Exportar perfis arquivados</button></footer>
         <input type="file" accept=".json,application/json" hidden>
     `;
     host.append(panel);
@@ -298,8 +294,6 @@ export function mountProfiles(host, target) {
     const confirmation = find(".slot-confirm");
     let slots = emptySlots();
     let catalog = [];
-    let selectedCatalog;
-    let catalogTarget = 0;
     let active = keyboard()?.isOnline ? slot() : null;
     let connected = keyboard()?.isOnline;
     let editing = indexes.includes(target) ? target : null;
@@ -348,62 +342,6 @@ export function mountProfiles(host, target) {
 
     function exportOne(profile, name) {
         download({ format, version: profile.lighting ? 2 : 1, profile }, name);
-    }
-
-    function renderCatalog() {
-        const body = find("[data-catalog]");
-        body.replaceChildren();
-        const search = find("[data-search]").value.trim().toLocaleLowerCase("pt-BR");
-        const visible = catalog.filter(item => item.profile.name.toLocaleLowerCase("pt-BR").includes(search));
-        const empty = find(".library-empty");
-        empty.hidden = visible.length > 0;
-        empty.textContent = search ? "Nenhum perfil encontrado." : "Importe um JSON ou guarde uma cópia de um slot.";
-        find("[data-catalog-table]").hidden = !visible.length;
-        for (const { id, profile } of visible) {
-            const row = body.insertRow();
-            row.insertCell().textContent = profile.name;
-            row.insertCell().textContent = profile.lighting ? "Com RGB" : "Teclas e ajustes";
-            const actions = row.insertCell();
-            actions.className = "slot-actions";
-            const send = button("Copiar para slot", () => {
-                selectedCatalog = selectedCatalog === id ? undefined : id;
-                catalogTarget = active ?? 0;
-                renderCatalog();
-                find("[data-catalog-target]")?.focus();
-            }, busy);
-            send.setAttribute("aria-expanded", String(selectedCatalog === id));
-            actions.append(send,
-                button("Exportar", () => exportOne(profile, "X98-HE-perfil.json"), busy),
-                button("Apagar", () => run(async () => {
-                    if (!await ask("Apagar “" + profile.name + "” da biblioteca no PC?")) return;
-                    saveCatalog(catalog.filter(item => item.id !== id));
-                    selectedCatalog = undefined;
-                    status("Perfil apagado da biblioteca no PC.");
-                }), busy));
-            if (selectedCatalog !== id) continue;
-            const cell = body.insertRow().insertCell();
-            cell.colSpan = 3;
-            cell.className = "slot-editor";
-            const label = document.createElement("label");
-            label.className = "slot-actions";
-            label.append("Slot de destino");
-            const select = document.createElement("select");
-            select.dataset.catalogTarget = "";
-            for (const index of indexes) select.add(new Option(defaultName(index) + (slots[index].name ? " · " + slots[index].name : ""), index));
-            select.value = catalogTarget;
-            select.disabled = busy;
-            select.onchange = () => { catalogTarget = Number(select.value); };
-            label.append(select, button("Copiar", () => run(async () => {
-                const index = catalogTarget;
-                if (slots[index].profile && !await ask("Substituir o backup do " + defaultName(index) + "? A versão anterior ficará na biblioteca.")) return;
-                save(index, { name: profile.name, profile });
-                selectedCatalog = undefined;
-                status("Backup copiado para o " + defaultName(index) + ". Abra as opções do slot e use Restaurar para gravar no teclado.");
-            }), busy, true));
-            cell.append(label);
-        }
-        find("[data-catalog-import]").disabled = busy || !ready;
-        find("[data-catalog-export]").disabled = busy || !ready || !catalog.length;
     }
 
     function ask(message) {
@@ -471,20 +409,15 @@ export function mountProfiles(host, target) {
             save(index, { name, profile: safeProfile({ ...profile, reportRate: device.其他设置?.reportRate, lighting }) });
             status(lighting ? "Backup salvo com RGB." : "Backup salvo.");
         }, "Salvando…"), busy || active !== index || !connected, true);
-        add("import", "Importar", () => { importIndex = index; file.click(); }, busy);
         if (entry.profile) {
             const profile = entry.profile;
             add("export", "Exportar", () => exportOne(profile, "X98-HE-Perfil-" + (index + 1) + ".json"), busy);
-            add("copy", "Guardar no PC", () => run(() => {
-                saveCatalog(addToCatalog(catalog, [profile]));
-                status("Perfil disponível na biblioteca no PC.");
-            }), busy);
             add("remove", "Remover backup", () => run(async () => {
-                if (!await ask("Remover o backup deste slot? Uma cópia ficará na biblioteca no PC.")) return;
+                if (!await ask("Remover o backup deste slot? Uma cópia ficará nos perfis arquivados.")) return;
                 save(index, { name: entry.name, profile: null });
                 status("Backup removido do slot. A configuração do teclado permanece ativa.");
             }), busy);
-            add("restore", "Restaurar", () => run(async () => {
+            add("restore", "Restaurar no teclado", () => run(async () => {
                 const device = keyboard();
                 if (!device?.isOnline || slot() !== index) throw new Error("Ative este slot para restaurar.");
                 if (profile.lighting && (device.deviceType.connect !== "usb" ||
@@ -534,12 +467,15 @@ export function mountProfiles(host, target) {
             }, busy || !ready);
             options.setAttribute("aria-expanded", String(editing === index));
             options.dataset.focus = "slot" + index;
-            actions.append(options);
+            const importButton = button("Importar JSON", () => { importIndex = index; file.click(); }, busy || !ready);
+            importButton.dataset.focus = "import" + index;
+            actions.append(importButton, options);
             if (ready && editing === index) body.append(editor(index, entry));
         }
         find("[data-import]").disabled = busy || !ready;
         find("[data-export]").disabled = busy || !ready;
-        renderCatalog();
+        find("[data-catalog-export]").hidden = !catalog.length;
+        find("[data-catalog-export]").disabled = busy || !ready;
         if (focus) find('[data-focus="' + focus + '"]')?.focus();
     }
 
@@ -548,8 +484,6 @@ export function mountProfiles(host, target) {
     confirmation.onkeydown = event => { if (event.key === "Escape") finish(false); };
     find("[data-import]").onclick = () => { importIndex = null; file.click(); };
     find("[data-export]").onclick = () => download({ format: libraryFormat, version: 3, slots }, "X98-HE-4-perfis.json");
-    find("[data-search]").oninput = renderCatalog;
-    find("[data-catalog-import]").onclick = () => { importIndex = "catalog"; file.click(); };
     find("[data-catalog-export]").onclick = () => download({ format: catalogFormat, version: 1, profiles: catalog.map(item => item.profile) }, "X98-HE-biblioteca.json");
     file.onchange = () => {
         const selected = file.files?.[0];
@@ -562,26 +496,15 @@ export function mountProfiles(host, target) {
             try { data = JSON.parse((await selected.text()).replace(/^\uFEFF/, "")); }
             catch { throw new Error("Escolha um arquivo JSON válido."); }
             if (!object(data)) throw new Error("Escolha um backup de perfil válido.");
-            if (index === "catalog") {
-                let profiles;
-                if (data.format === catalogFormat && data.version === 1 && Array.isArray(data.profiles)) profiles = data.profiles;
-                else if (data.format === libraryFormat && data.version === 3) profiles = normalizeSlots(data.slots).flatMap(item => item.profile ? [item.profile] : []);
-                else if (data.format === libraryFormat && [1, 2].includes(data.version) && Array.isArray(data.profiles)) profiles = data.profiles;
-                else profiles = [importData(data, "", active ?? 0)];
-                const updated = addToCatalog(catalog, profiles);
-                const added = updated.length - catalog.length;
-                saveCatalog(updated);
-                status(added ? added + " perfil(is) adicionado(s) à biblioteca no PC." : "Os perfis deste arquivo já estão na biblioteca.");
-                return;
-            }
             if (index !== null) {
                 const profile = importData(data, "", index);
                 if (profile.fn) throw new Error("Selecione um perfil do teclado.");
-                if (slots[index].profile && !await ask("Substituir o backup deste slot?")) return;
+                if (slots[index].profile && !await ask("Substituir o backup de “" + (slots[index].name || defaultName(index)) + "” no slot " + (index + 1) + "? O backup anterior ficará arquivado.")) return;
                 save(index, { name: profile.name, profile });
-                status("Backup importado. Use Restaurar para gravar no teclado.");
+                editing = index;
+                status("Backup importado no slot " + (index + 1) + ". Ative o slot e use Restaurar no teclado.");
             } else {
-                if (data.format !== libraryFormat) throw new Error("Para importar um perfil individual, use Opções no slot de destino.");
+                if (data.format !== libraryFormat) throw new Error("Para importar um perfil individual, use Importar JSON no slot de destino.");
                 const imported = data.version === 3 ? normalizeSlots(data.slots) :
                     [1, 2].includes(data.version) && arrayOfRecords(data.profiles, 4) && object(data.aliases)
                         ? mergeLegacy(data.profiles.map(profile => safeProfile(profile)), data.aliases) : null;
@@ -591,7 +514,7 @@ export function mountProfiles(host, target) {
                 writeSlots(imported);
                 slots = imported;
                 draft = undefined;
-                status("Backup importado. Restaure os slots desejados para gravá-los no teclado.");
+                status("Backup importado. Ative e restaure os slots desejados para gravá-los no teclado.");
             }
         });
     };
@@ -615,9 +538,6 @@ export function mountProfiles(host, target) {
         slots = value;
         try {
             catalog = readCatalog();
-            if (localStorage.getItem(catalogKey) === null) {
-                saveCatalog(addToCatalog(catalog, slots.flatMap(item => item.profile ? [item.profile] : [])));
-            }
         }
         catch (error) { status(error.message, true); return; }
         ready = true;
