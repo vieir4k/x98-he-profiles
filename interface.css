@@ -252,6 +252,10 @@ html, body, #app {
 }
 
 .attackshark-profile-library { margin-top: 18px; }
+.attackshark-profile-library h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.attackshark-profile-library td:first-child { width: 43%; overflow-wrap: anywhere; font-variant-numeric: normal; }
+.attackshark-profile-library td:nth-child(2) { width: 19%; color: #4f6170; }
+.attackshark-profile-library td:nth-child(3) { white-space: normal; }
 .attackshark-slots header p { margin: 4px 0 0; color: #4f6170; font-size: 14px; }
 .attackshark-slots .library-empty { margin: 18px 22px; color: #4f6170; }
 .attackshark-slots .library-tools {
