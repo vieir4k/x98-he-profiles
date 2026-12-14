@@ -15,16 +15,15 @@ O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção
 ## Perfis e backups
 
 - **Slots do teclado** são as quatro posições físicas. **Ativar** alterna a posição em uso. O selo **Ativo** acompanha a confirmação do driver.
-- **Biblioteca no PC** guarda perfis além dos quatro slots, conforme o espaço local disponível. Importe um JSON, busque pelo nome, exporte uma cópia ou apague o registro local.
-- **Copiar para slot** prepara um backup no destino. Se já houver backup ali, a versão anterior entra na biblioteca. Depois de ativar o slot desejado, use **Restaurar** nas opções do slot para enviar os ajustes ao teclado.
-- **Remover backup** tira a cópia daquele slot e a guarda na biblioteca. Para liberar espaço no PC, apague a cópia pela biblioteca. As duas ações preservam a configuração já gravada no teclado.
+- **Importar JSON** fica em cada uma das quatro linhas. Confirme a substituição quando o slot já tiver um backup. Para enviar os ajustes ao teclado, ative a posição e use **Restaurar no teclado** em **Opções**.
+- **Remover backup** e a substituição de um backup preservam a versão anterior nos perfis arquivados, disponíveis para exportação. A configuração gravada no teclado só muda quando você usa a restauração.
 - **Salvar do teclado** captura o slot ativo. Por USB, a opção RGB inclui o efeito ativo e, quando usado, o desenho por tecla da camada ativa. Outras camadas RGB, animações e a camada Fn ficam fora desse arquivo.
-- **Fn + F1–F4** pode selecionar os quatro slots quando o modo **Trocar perfis** está configurado e é aceito pelo firmware. O aviso aparece na janela do driver.
+- **Fn + F1–F4** seleciona os quatro slots quando o interruptor **Trocar perfis** está ligado e o firmware aceita a configuração. Desligue o interruptor para restaurar as quatro funções de fábrica. O aviso aparece na janela do driver.
 
-Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita perfis individuais v1/v2 e backups de quatro slots v3. A biblioteca também aceita os backups legados v1/v2 e o formato próprio `attack-shark-x98-he-catalog` v1.
+Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita perfis individuais v1/v2 e backups de quatro slots v3, além de backups legados v1/v2 com até quatro perfis. A exportação de arquivados usa o formato `attack-shark-x98-he-catalog` v1.
 
 ## Desenvolvimento
 
-`Instalar-Perfis.ps1` aplica alterações ao driver instalado. `perfis.mjs` implementa o painel, a biblioteca e os formatos de backup. `interface.css` contém os estilos. Rode `node --check perfis.mjs` e valide instalação e remoção em uma cópia dos arquivos originais antes de testar no teclado.
+`Instalar-Perfis.ps1` aplica alterações ao driver instalado. `perfis.mjs` implementa o painel e os formatos de backup. `interface.css` contém os estilos. Rode `node --check perfis.mjs` e valide instalação e remoção em uma cópia dos arquivos originais antes de testar no teclado.
 
 Projeto independente. O driver oficial, o firmware e os ativos do fabricante são obtidos à parte. O repositório deve conter apenas os arquivos da modificação e sua documentação. Exporte perfis pessoais para um local separado.
