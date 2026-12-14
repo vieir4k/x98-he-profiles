@@ -1,0 +1,8 @@
+*.exe
+*.zip
+*.json
+*.png
+*.log
+node_modules/
+perfil-x98he-original/
+dist/
