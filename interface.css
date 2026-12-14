@@ -251,24 +251,25 @@ html, body, #app {
     justify-content: flex-start !important;
 }
 
-.attackshark-profile-library { margin-top: 18px; }
-.attackshark-profile-library h2 { margin: 0; font-size: 20px; font-weight: 650; }
-.attackshark-profile-library td:first-child { width: 43%; overflow-wrap: anywhere; font-variant-numeric: normal; }
-.attackshark-profile-library td:nth-child(2) { width: 19%; color: #4f6170; }
-.attackshark-profile-library td:nth-child(3) { white-space: normal; }
 .attackshark-slots header p { margin: 4px 0 0; color: #4f6170; font-size: 14px; }
-.attackshark-slots .library-empty { margin: 18px 22px; color: #4f6170; }
-.attackshark-slots .library-tools {
-    padding: 10px 22px;
+.attackshark-slots .slot-guide {
+    margin: 0;
+    padding: 12px 22px;
     border-bottom: 1px solid #e4eaee;
+    background: #eff8f5;
+    color: #254c43;
+    font-size: 14px;
 }
-.attackshark-slots .library-tools input, .attackshark-slots select {
-    min-height: 34px;
-    padding: 5px 8px;
-    border: 1px solid #adbdc9;
-    border-radius: 6px;
-    background: white;
-    color: #253645;
+.attackshark-slots footer:has(button:not([hidden])) {
+    padding: 12px 22px;
+    background: #f7f9fb;
+}
+.attackshark-slots td.slot-actions {
+    display: table-cell;
+    white-space: nowrap;
+}
+.attackshark-slots td.slot-actions button {
+    margin: 2px 6px 2px 0;
 }
 
 .attackshark-fn-page {
@@ -299,7 +300,7 @@ html, body, #app {
     font-size: 13px;
 }
 
-.attackshark-fn-actions, .attackshark-fn-confirm {
+.attackshark-fn-confirm {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -333,6 +334,37 @@ html, body, #app {
     opacity: .55;
     cursor: default;
 }
+
+.attackshark-fn-presets .attackshark-fn-toggle,
+.attackshark-fn-presets .attackshark-fn-toggle:hover:not(:disabled) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 5px;
+    border-color: transparent;
+    background: transparent;
+}
+.attackshark-fn-toggle-track {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    flex: none;
+    border-radius: 999px;
+    background: #a2aeb8;
+}
+.attackshark-fn-toggle-track::after {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #25364555;
+    content: "";
+}
+.attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track { background: #087465; }
+.attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track::after { left: 21px; }
 
 .attackshark-fn-editor {
     flex: 1 1 auto;
