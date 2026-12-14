@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$AppRoot = (Join-Path $env:LOCALAPPDATA 'Programs\Attack Shark Driver v4\resources\app'),
     [switch]$Remover
 )
