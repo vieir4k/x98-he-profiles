@@ -1,4 +1,34 @@
 :root {
+    --x98-yellow: #ffd634;
+    --x98-yellow-hover: #ecc01c;
+    --x98-yellow-soft: #fff3b9;
+    --x98-ink: #211d12;
+    --x98-graphite: #171717;
+    --x98-key: #303030;
+    --x98-paper: #f6f5f0;
+    --x98-focus: #725300;
+    --2: var(--x98-yellow) !important;
+    --3: var(--x98-yellow) !important;
+    --CURRENT: var(--x98-yellow) !important;
+    --ROYUAN: var(--x98-yellow) !important;
+    --color-background-selected: var(--x98-yellow) !important;
+    --color-background-current: var(--x98-yellow) !important;
+    --color-background-hover: var(--x98-yellow-soft) !important;
+    --color-background-current-hover: var(--x98-yellow-hover) !important;
+    --color-text-hover: var(--x98-ink) !important;
+    --color-text-current-hover: var(--x98-ink) !important;
+    --color-key-changed: var(--x98-focus) !important;
+    --color-key-background-forbidden: #eee4be !important;
+    --color-key-forbidden: #eee4be !important;
+    --color-scrollbar-thumb-hover: var(--x98-focus) !important;
+    --color-cell-border-hover: var(--x98-focus) !important;
+    --按下: var(--x98-yellow) !important;
+    --color-highlight-2: var(--x98-yellow) !important;
+    --color-highlight-2-hover: var(--x98-yellow-hover) !important;
+    --color-highlight-3: var(--x98-yellow-soft) !important;
+    --color-button-confirm-background: var(--x98-yellow) !important;
+    --color-button-confirm-background-hover: var(--x98-yellow-hover) !important;
+    --color-button-confirm-text: var(--x98-ink) !important;
     --x98-type: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
     --font-family-regular: var(--x98-type) !important;
     --font-family-medium: var(--x98-type) !important;
@@ -6,14 +36,19 @@
     --font-size-small: 13px !important;
     --font-size-medium: 15px !important;
     --font-size-large: 17px !important;
-    --color-background-white: #f5f7fa !important;
-    --color-text-dark: #1a2733 !important;
-    --color-key-background-default: #273540 !important;
-    --color-key-background-changed: #087465 !important;
+    --color-background-white: var(--x98-paper) !important;
+    --color-text-dark: var(--x98-ink) !important;
+    --color-key-background-default: var(--x98-key) !important;
+    --color-key-background-changed: #725300 !important;
 }
 
 html, body, #app {
     font-family: var(--x98-type);
+}
+
+#app #bottom-wrapper-container .View {
+    transition: none;
+    will-change: auto;
 }
 
 #app :is(div, span, button, label, input, select, textarea, h1, h2, h3, p, text, tspan) {
@@ -37,12 +72,13 @@ html, body, #app {
 }
 
 .attackshark-nav-item[aria-current="page"] {
-    color: #13352f;
+    background: var(--x98-yellow);
+    color: var(--x98-ink);
     font-weight: 600;
 }
 
 .attackshark-nav-item:hover:not([aria-current="page"]) {
-    background: #2d3945;
+    background: #393730;
 }
 
 .attackshark-nav-item:focus-visible {
@@ -56,13 +92,25 @@ html, body, #app {
     pointer-events: none;
 }
 
+.attackshark-nav-art svg[width="265"] rect[width="265"] { fill: none; }
+.attackshark-nav-item[aria-current="page"] .attackshark-nav-art :is(path, rect, circle)[fill]:not([fill="none"]):not([width="265"]) { fill: var(--x98-ink); }
+.attackshark-nav-item[aria-current="page"] .attackshark-nav-art svg[width="24"] { filter: brightness(0); }
+
 .attackshark-nav-text {
     position: relative;
     transform: translateY(3px);
     line-height: 1.2;
 }
 
+.attackshark-sidebar { background: var(--x98-graphite) !important; }
+.attackshark-device-card { background: #282828 !important; }
+
+.attackshark-sidebar :has(> img[src$="/topnav_logo.png"]) {
+    background: var(--x98-yellow);
+}
+
 .attackshark-sidebar img[src$="/topnav_logo.png"] {
+    filter: brightness(0);
     transform: scale(1.55);
 }
 
@@ -95,10 +143,10 @@ html, body, #app {
     transform: translateX(-50%);
     max-width: min(420px, 55vw);
     padding: 12px 16px;
-    border: 1px solid #8dd9c4;
+    border: 1px solid var(--x98-yellow);
     border-radius: 9px;
-    background: #123c37;
-    color: #f2fffb !important;
+    background: var(--x98-graphite);
+    color: #fff8dd !important;
     box-shadow: 0 5px 16px #122b3633;
     font: 600 15px/1.45 var(--x98-type);
     overflow-wrap: anywhere;
@@ -106,40 +154,102 @@ html, body, #app {
 }
 
 .attackshark-keyboard-deck:not([style*="rgba"]) {
-    background: #e7edf2 !important;
+    background: #ebe8de !important;
     border-radius: 12px !important;
 }
 
 .attackshark-keyboard-deck {
-    border: 1px solid #cdd8e2;
+    border: 1px solid #d4cfc1;
+}
+
+.attackshark-keyboard-deck .attackshark-keycap[data-stock-accent]::before {
+    background: var(--x98-yellow);
+    color: var(--x98-ink);
+    font-weight: 600;
+}
+[data-x98-stock-accent] rect:first-of-type { fill: var(--x98-yellow) !important; }
+[data-x98-stock-accent] text,
+[data-x98-stock-accent] tspan {
+    fill: var(--x98-ink) !important;
+    font-weight: 600;
 }
 
 .attackshark-read-device {
     min-width: 130px;
     min-height: 36px;
     padding: 7px 12px;
-    border: 1px solid #087465;
+    border: 1px solid var(--x98-yellow);
     border-radius: 7px;
-    background: #087465;
-    color: white;
+    background: var(--x98-yellow);
+    color: var(--x98-ink);
     font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
 }
 
-.attackshark-read-device:hover:not(:disabled) { background: #075b50; }
+.attackshark-read-device:hover:not(:disabled) { background: var(--x98-yellow-hover); }
 .attackshark-read-device:disabled { opacity: .52; cursor: default; }
 
 .attackshark-section-menu {
     flex: 0 0 168px;
     gap: 5px;
     padding: 12px 8px;
+    background: var(--x98-graphite) !important;
+}
+
+/* Native artwork uses these fixed brand swatches. The RGB preview keeps its own fills. */
+#app :is(rect, path, circle, polygon, text, tspan):is([fill="#74ebd5" i], [fill="#58baa8" i], [fill="#74edb5" i], [fill="#b4efe4" i]):not(.attackshark-light-preview *) { fill: var(--x98-yellow); }
+#app :is(rect, path, circle, line, polyline):is([stroke="#74ebd5" i], [stroke="#58baa8" i], [stroke="#74edb5" i]):not(.attackshark-light-preview *) { stroke: var(--x98-yellow); }
+#app stop:is([stop-color="#74ebd5" i], [stop-color="#58baa8" i], [stop-color="#9face6" i], [stop-color="#71a4f1" i]):not(.attackshark-light-preview *) { stop-color: var(--x98-yellow); }
+#app :is([style*="background: rgb(116, 235, 213)"], [style*="background-color: rgb(116, 235, 213)"], [style*="background-color: rgb(88, 186, 168)"]):not(.attackshark-light-preview *) {
+    background-color: var(--x98-yellow) !important;
+    color: var(--x98-ink) !important;
+}
+#app :is([style*="; color: rgb(116, 235, 213)"], [style^="color: rgb(116, 235, 213)"], [style*="; color: rgb(88, 186, 168)"], [style^="color: rgb(88, 186, 168)"]):not(.attackshark-light-preview *) {
+    color: var(--x98-focus) !important;
+}
+#app .attackshark-section-menu :is([style*="; color: rgb(116, 235, 213)"], [style^="color: rgb(116, 235, 213)"], [style*="; color: rgb(255, 214, 52)"], [style^="color: rgb(255, 214, 52)"]) {
+    color: var(--x98-yellow) !important;
+}
+#app .attackshark-keyboard-deck [id="changed"] rect[fill="#74ebd5" i] { fill: var(--x98-focus); }
+#app [style*="linear-gradient(90deg, rgb(116, 235, 213)"] {
+    background: var(--x98-yellow) !important;
+    color: var(--x98-ink) !important;
+}
+#app #floatAi > div:first-child { border-color: var(--x98-yellow) !important; }
+#app #floatAi > div:last-child {
+    width: 56px !important;
+    height: 56px !important;
+    line-height: 56px !important;
+    margin: 13px 13px 13px auto;
+    border-radius: 50%;
+    background: var(--x98-yellow) !important;
+    color: var(--x98-ink) !important;
+    box-shadow: 0 2px 8px #17171728;
+    text-shadow: none !important;
+    font-size: 18px !important;
+    font-weight: 650 !important;
+}
+#app .Ai_Body { background: var(--x98-paper); }
+#app .Ai_Body .left .chosen { background: var(--x98-yellow); border-color: var(--x98-yellow); }
+#app .AiUrl .AiTob .AiTabchosen {
+    background: none;
+    color: var(--x98-focus);
+    -webkit-text-fill-color: currentColor;
 }
 
 #app :is(button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #087a68;
+    outline: 2px solid var(--x98-focus);
     outline-offset: 2px;
+}
+
+#app .attackshark-sidebar button:focus-visible {
+    outline-color: white;
+    outline-offset: -3px;
+}
+#app .attackshark-sidebar button[aria-current="page"]:focus-visible {
+    outline-color: var(--x98-ink);
 }
 
 .attackshark-profile-page {
@@ -148,7 +258,7 @@ html, body, #app {
     min-height: 0;
     overflow-y: auto;
     padding: 24px clamp(16px, 3vw, 32px);
-    background: #f5f7fa;
+    background: var(--x98-paper);
 }
 
 .attackshark-account-link {
@@ -162,11 +272,10 @@ html, body, #app {
 }
 
 .attackshark-account-link:hover {
-    background: #e4f0ee;
+    background: var(--x98-yellow-soft);
 }
 
 .attackshark-slots {
-    overflow-x: auto;
     border: 1px solid #dbe3e9;
     border-radius: 10px;
     background: #fff;
@@ -189,13 +298,13 @@ html, body, #app {
 .attackshark-slots td:first-child { width: 70px; font-variant-numeric: tabular-nums; }
 .attackshark-slots td:nth-child(2) { width: 48%; overflow-wrap: anywhere; }
 .attackshark-slots td:nth-child(3) { white-space: nowrap; color: #4f6170; }
-.attackshark-slots tr[data-active] { background: #ecf8f4; }
+.attackshark-slots tr[data-active] { background: #fff8d9; }
 .attackshark-slots tr[data-active] td:nth-child(3) span {
     display: inline-block;
     padding: 3px 9px;
     border-radius: 5px;
-    background: #d1ede4;
-    color: #175749;
+    background: var(--x98-yellow);
+    color: var(--x98-ink);
     font-weight: 600;
 }
 .attackshark-slots button {
@@ -209,34 +318,34 @@ html, body, #app {
     font-size: 14px;
     white-space: nowrap;
 }
-.attackshark-slots button:hover:not(:disabled) { background: #e4f0ee; }
+.attackshark-slots button:hover:not(:disabled) { background: var(--x98-yellow-soft); }
 .attackshark-slots button:disabled { opacity: .55; cursor: default; }
-.attackshark-slots button.slot-primary { background: #087465; border-color: #087465; color: white; }
-.attackshark-slots button.slot-primary:hover:not(:disabled) { background: #075b50; }
-.attackshark-slots .slot-actions, .attackshark-slots .slot-fields {
+.attackshark-slots button.slot-primary { background: var(--x98-yellow); border-color: var(--x98-yellow); color: var(--x98-ink); }
+.attackshark-slots button.slot-primary:hover:not(:disabled) { background: var(--x98-yellow-hover); }
+.attackshark-slots .slot-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
 }
-.attackshark-slots .slot-fields { margin-bottom: 10px; gap: 12px; }
-.attackshark-slots .slot-fields label { display: flex; align-items: center; gap: 6px; }
 .attackshark-slots input[type=text] {
     min-height: 34px;
     border: 1px solid #adbdc9;
     border-radius: 6px;
     padding: 5px 8px;
+    width: 100%;
+    min-width: 74px;
 }
-.attackshark-slots .slot-editor { background: #f7f9fb; }
-.attackshark-slots .slot-status { margin: 12px 22px; color: #245b50; }
+.slot-name-edit { display: flex; align-items: center; gap: 5px; }
+.attackshark-slots .slot-status { margin: 12px 22px; color: #55430e; }
 .attackshark-slots .slot-status:empty { margin: 0; }
 .attackshark-slots .slot-status[data-error] { color: #963426; }
 .attackshark-slots .slot-confirm {
     margin: 12px 22px;
     padding: 12px;
-    border: 1px solid #a9d4cb;
+    border: 1px solid #d7bd60;
     border-radius: 7px;
-    background: #f0f8f6;
+    background: #fff9df;
 }
 .attackshark-slots .slot-confirm p { margin: 0 0 8px; }
 .attackshark-slots .slot-confirm button + button { margin-left: 8px; }
@@ -256,10 +365,34 @@ html, body, #app {
     margin: 0;
     padding: 12px 22px;
     border-bottom: 1px solid #e4eaee;
-    background: #eff8f5;
-    color: #254c43;
+    background: #fff6cb;
+    color: #4c3a0c;
     font-size: 14px;
 }
+.attackshark-slots .slot-guide p { margin: 0; }
+.attackshark-slots .slot-guide p + p { margin-top: 4px; }
+.attackshark-slots .slot-community {
+    padding: 12px 22px;
+    border-bottom: 1px solid #e4eaee;
+    background: #fffdf4;
+}
+.attackshark-slots .slot-community p { margin: 0 0 8px; }
+.attackshark-slots .slot-community label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.attackshark-slots .slot-community select {
+    min-height: 34px;
+    max-width: 260px;
+    padding: 4px 8px;
+    border: 1px solid #adbdc9;
+    border-radius: 6px;
+    background: white;
+    color: var(--x98-ink);
+}
+.attackshark-slots td:nth-child(2) { width: 34%; }
 .attackshark-slots footer:has(button:not([hidden])) {
     padding: 12px 22px;
     background: #f7f9fb;
@@ -271,31 +404,71 @@ html, body, #app {
 .attackshark-slots td.slot-actions button {
     margin: 2px 6px 2px 0;
 }
-
-.attackshark-fn-page {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    overflow: auto;
+.attackshark-slots .slot-pending {
+    display: block;
+    margin-top: 2px;
+    color: #536474;
+    font-size: 12px;
+}
+.attackshark-slots .slot-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    vertical-align: middle;
+}
+.slot-icon svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+.attackshark-slots .slot-labeled {
+    display: inline-flex;
+    gap: 6px;
+    width: auto;
+    padding-inline: 8px;
+}
+.slot-tool { display: inline-block; position: relative; flex: none; vertical-align: middle; }
+.slot-tooltip {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    right: 3px;
+    z-index: 2;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: var(--x98-graphite);
+    color: white;
+    width: max-content;
+    max-width: min(245px, 55vw);
+    white-space: normal;
+    line-height: 1.4;
+    visibility: hidden;
+    font-size: 12px;
+    pointer-events: none;
+}
+.slot-tool:hover .slot-tooltip, .slot-tool:focus-within .slot-tooltip { visibility: visible; }
+@media (max-width: 1050px) {
+    .attackshark-slots td.slot-actions { white-space: normal; }
+    .attackshark-slots th, .attackshark-slots td { padding-inline: 12px; }
 }
 
 .attackshark-fn-presets {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    margin: 6px 24px 0;
-    padding: 4px 0;
-    border-bottom: 1px solid #dbe3e9;
+    position: relative;
+    width: 150px;
+    margin-top: 4px;
     color: #1a2733;
     font-size: 14px;
 }
 
 .attackshark-fn-presets small {
-    margin-left: 10px;
+    display: block;
+    margin-top: 2px;
     color: #435668;
     font-size: 13px;
 }
@@ -304,16 +477,23 @@ html, body, #app {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
-}
-
-.attackshark-fn-confirm, .attackshark-fn-presets [role="status"] {
-    flex-basis: 100%;
+    gap: 6px;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 30;
+    width: 224px;
+    padding: 10px;
+    border: 1px solid #d5e0e8;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 3px 12px #25364522;
 }
 
 .attackshark-fn-presets p {
     margin: 0;
 }
+.attackshark-fn-presets [role="status"] { margin-top: 6px; line-height: 1.35; }
 
 .attackshark-fn-presets button {
     min-height: 31px;
@@ -327,7 +507,7 @@ html, body, #app {
 }
 
 .attackshark-fn-presets button:hover:not(:disabled) {
-    background: #e4f0ee;
+    background: var(--x98-yellow-soft);
 }
 
 .attackshark-fn-presets button:disabled {
@@ -340,7 +520,7 @@ html, body, #app {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 3px 5px;
+    padding: 3px 0;
     border-color: transparent;
     background: transparent;
 }
@@ -352,6 +532,7 @@ html, body, #app {
     border-radius: 999px;
     background: #a2aeb8;
 }
+.attackshark-fn-toggle-label { text-align: left; line-height: 1.2; }
 .attackshark-fn-toggle-track::after {
     position: absolute;
     top: 3px;
@@ -363,13 +544,9 @@ html, body, #app {
     box-shadow: 0 1px 3px #25364555;
     content: "";
 }
-.attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track { background: #087465; }
+.attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track { background: var(--x98-yellow); }
+.attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track::after { background: var(--x98-ink); }
 .attackshark-fn-toggle[aria-checked="true"] .attackshark-fn-toggle-track::after { left: 21px; }
-
-.attackshark-fn-editor {
-    flex: 1 1 auto;
-    min-height: 510px;
-}
 
 @media (prefers-reduced-motion: reduce) {
     #app .View {
