@@ -1735,3 +1735,69 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 #app .x98-test-pad strong { font-size:15px; color:var(--x98-yellow); }
 #app .x98-test-pad span { font-size:12px; }
 #app .x98-test-actions { display:flex; flex-wrap:wrap; gap:6px; }
+
+/* Let the travel editor use the available height before shrinking its controls. */
+#app .x98-stage > div:has(> div > .x98-board-row) > #bottom-wrapper-container:has(.x98-travel) {
+  flex:1.6 1 0% !important;
+}
+#app .x98-travel {
+  container: x98-travel / size;
+  min-height:0;
+  overflow:visible !important;
+}
+#app .x98-travel > div:first-child {
+  flex:0 0 auto;
+  padding:4px 0 8px !important;
+}
+#app .x98-travel > div:first-child > div { gap:4px 10px !important; zoom:1; }
+#app .x98-travel > div:first-child .x98-action { max-width:100%; }
+#app .x98-travel > div:nth-child(2) {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+  align-items:stretch !important;
+  flex:1 1 0% !important;
+  min-height:0;
+  gap:14px !important;
+}
+#app .x98-travel > div:nth-child(2) > div {
+  width:100% !important;
+  height:auto !important;
+  min-width:0 !important;
+  min-height:0;
+}
+#app .x98-travel .x98-split-travel { margin:5px 0 0; gap:12px; }
+#app .x98-travel > div:nth-child(2) > div:first-child > :is(:nth-child(2),:nth-child(3)):empty {
+  display:none;
+}
+#app .x98-travel .x98-travel-press,
+#app .x98-travel .x98-travel-rt {
+  width:100%;
+  height:auto !important;
+  min-width:0;
+  align-self:start;
+}
+#app .x98-travel .x98-travel-press { zoom:1; }
+#app .x98-travel .x98-travel-graphic {
+  gap:10px !important;
+  height:auto !important;
+  min-width:0;
+}
+#app .x98-travel .x98-travel-rt > :nth-child(2):empty { display:none; }
+#app .x98-travel .x98-travel-rt > :nth-child(3) { height:auto !important; }
+@container x98-travel (max-height:425px) {
+  #app .x98-travel-graphic { zoom:.82; }
+  #app .x98-travel-rt > :nth-child(3) { zoom:.90; }
+}
+@container x98-travel (max-height:345px) {
+  #app .x98-travel-graphic { zoom:.66; }
+  #app .x98-travel-rt > :nth-child(3) { zoom:.78; }
+  #app .x98-travel .x98-split-travel { margin-top:3px; }
+}
+@container x98-travel (max-width:880px) {
+  #app .x98-travel > div:first-child > div { max-width:100%; zoom:.84; }
+  #app .x98-travel-graphic, #app .x98-travel-rt > :nth-child(3) { zoom:.73; }
+}
+@container x98-travel (max-height:305px) {
+  #app .x98-travel > div:first-child > div { zoom:.84; }
+  #app .x98-travel-graphic, #app .x98-travel-rt > :nth-child(3) { zoom:.64; }
+}

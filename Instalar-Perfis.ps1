@@ -519,6 +519,16 @@ $bundle = Replace-Once $bundle 'd.jsx(q9,{children:d.jsxs(R,{type:"左右___主�
 $fn = Replace-Once $fn 'e.jsx(k,{children:e.jsxs(i,{type:"左右___主轴居中",h:"full",style:{flex:"1 1 0%"}' 'e.jsx(k,{children:e.jsxs(i,{className:"x98-board-row",type:"左右___主轴居中",h:"full",style:{flex:"1 1 0%"}'
 $bundle = Replace-Once $bundle 'this.root.classList.add("x98-board")' '(this.root.classList.add("x98-board"),this.root.hasAttribute("viewBox")||this.root.setAttribute("viewBox","0 0 932 289"))'
 $bundle = Replace-Once $bundle 'style:{flexWrap:"nowrap",overflowY:"auto",scrollbarGutter:"stable"}' 'className:"x98-travel",style:{flexWrap:"nowrap",overflowY:"auto"}'
+$travelStart = $bundle.IndexOf('className:"x98-travel"')
+if ($travelStart -lt 0) { throw 'Curso das teclas: área do driver não encontrada.' }
+$travelEnd = $bundle.IndexOf('),E&&d.jsxs(R,{type:"左右",w:"full",h:"full",style:{overflow:"auto"}', $travelStart)
+if ($travelEnd -le $travelStart) { throw 'Curso das teclas: fim da área do driver não encontrado.' }
+$travelView = $bundle.Substring($travelStart, $travelEnd - $travelStart)
+$travelView = Replace-Once $travelView 'flex:"1 1 500px",borderRight:"1px solid #E5E5E5",alignItems:"center",justifyContent:"center"},children:[d.jsx(R,{type:"左右",w:20,h:"full"}),d.jsx(R,{type:"上下",style:{marginBottom:"10px"},children:d.jsx(R,{type:"左右___主轴居中",w:"full",h:"full",children:d.jsxs(R,{type:"上下",style:{},children:[d.jsx(R,{type:"左右___主轴居中",w:"full",children:b.当前选中按键_多键' 'flex:"1 1 500px",borderRight:"1px solid #E5E5E5",alignItems:"center",justifyContent:"center"},children:[d.jsx(R,{type:"左右",w:20,h:"full"}),d.jsx(R,{className:"x98-travel-press",type:"上下",children:d.jsx(R,{type:"左右___主轴居中",w:"full",h:"auto",children:d.jsxs(R,{type:"上下",w:"full",children:[d.jsx(R,{type:"左右___主轴居中",w:"full",children:b.当前选中按键_多键'
+$travelView = Replace-Once $travelView 'd.jsxs(R,{type:"左右___主轴居中",w:"full",h:"full",children:[d.jsx(E2,{}),d.jsxs(R,{type:"左右",w:"full",style:{gap:"20px"}' 'd.jsxs(R,{className:"x98-travel-graphic",type:"左右___主轴居中",w:"full",h:"auto",children:[d.jsx(E2,{}),d.jsxs(R,{type:"左右",w:"auto",style:{gap:"10px"}'
+$travelView = Replace-Once $travelView 'style:{flex:"1 1 400px",minWidth:"400px",gap:"20px"},children:d.jsxs(R,{type:"上下",w:"full",h:"full",style:{justifyContent:"flex-start"}' 'style:{flex:"1 1 400px",minWidth:"400px",gap:"20px"},children:d.jsxs(R,{className:"x98-travel-rt",type:"上下",w:"full",h:"auto",style:{justifyContent:"flex-start"}'
+$travelView = Replace-Once $travelView 'text:e.单独设置按键再次按下触发和松开重置行程||' 'text:x98Short("Separar acionamento e soltura do RT")||e.单独设置按键再次按下触发和松开重置行程||'
+$bundle = $bundle.Substring(0, $travelStart) + $travelView + $bundle.Substring($travelEnd)
 $bundle = Replace-Once $bundle 'style:{marginTop:"40px"},children:[d.jsx(te,{wrap:!0,type:"正文内容",text:e.单独设置按下抬起触发行程' 'className:"x98-split-travel",children:[d.jsx(te,{wrap:!0,type:"正文内容",text:x98Short("Separar o curso de pressão e liberação")||e.单独设置按下抬起触发行程'
 $bundle = $bundle.Replace('d.jsx(te,{type:"正文内容",text:e.按键选择方式||"按键选择方式"})','d.jsx(te,{type:"正文内容",text:x98Short("Seleção")||e.按键选择方式||"按键选择方式"})')
 $bundle = Replace-Once $bundle 'd.jsx(Hn,{text:e.拖选||"拖选",onClick:()=>{b.按键选择方式="拖选"},isCurrent:b.按键选择方式==="拖选",w:66,h:36})' 'd.jsx(X98TravelAction,{text:x98Short("Arrastar")||e.拖选||"拖选",onClick:()=>{b.按键选择方式="拖选"},isCurrent:b.按键选择方式==="拖选"})'
