@@ -2,8 +2,8 @@
 
 ## Revisão da branch principal / Main branch update
 
-- PT-BR — A tela de Curso das teclas ajusta o tamanho do diagrama e dos controles à janela, mantendo o Rapid Trigger expandido sem rolagem interna.
-- EN — The Key Travel screen sizes the diagram and controls to fit the window, including expanded Rapid Trigger settings, without an inner scrollbar.
+- PT-BR — Curso das teclas usa o mesmo tamanho de teclado de Mapeamento. Os controles se ajustam à altura disponível para evitar rolagem interna.
+- EN — Key Travel uses the same keyboard preview size as Mapping. The controls adapt to the available height to avoid an inner scrollbar.
 
 - PT-BR — Clicar fora fecha os seletores mesmo na barra superior. Clicar no fundo dos diálogos fecha a tela como Cancelar.
 - EN — Outside clicks dismiss pickers even in the title bar. Clicking the backdrop dismisses dialogs without confirming.

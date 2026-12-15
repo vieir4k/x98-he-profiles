@@ -1736,10 +1736,7 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 #app .x98-test-pad span { font-size:12px; }
 #app .x98-test-actions { display:flex; flex-wrap:wrap; gap:6px; }
 
-/* Let the travel editor use the available height before shrinking its controls. */
-#app .x98-stage > div:has(> div > .x98-board-row) > #bottom-wrapper-container:has(.x98-travel) {
-  flex:1.6 1 0% !important;
-}
+/* Fit the settings beneath the same keyboard preview used in Mapping. */
 #app .x98-travel {
   container: x98-travel / size;
   min-height:0;
@@ -1777,6 +1774,10 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
   align-self:start;
 }
 #app .x98-travel .x98-travel-press { zoom:1; }
+#app .x98-travel-press > div > div > div:nth-child(2) > div {
+  height:auto !important;
+  min-height:30px;
+}
 #app .x98-travel .x98-travel-graphic {
   gap:10px !important;
   height:auto !important;
@@ -1787,6 +1788,10 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 @container x98-travel (max-height:425px) {
   #app .x98-travel-graphic { zoom:.82; }
   #app .x98-travel-rt > :nth-child(3) { zoom:.90; }
+}
+@container x98-travel (max-height:390px) {
+  #app .x98-travel > div:first-child { padding-block:3px 6px !important; }
+  #app .x98-travel-rt > :nth-child(3) { zoom:.81; }
 }
 @container x98-travel (max-height:345px) {
   #app .x98-travel-graphic { zoom:.66; }
