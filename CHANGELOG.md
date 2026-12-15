@@ -13,8 +13,8 @@
 - PT-BR — Abas de iluminação acompanham a troca de idioma, botões longos quebram linha dentro do painel e o diálogo acompanha o sentido de leitura em árabe e persa.
 - EN — Lighting tabs update when the language changes, long action labels wrap inside their panel, and the dialog uses right-to-left layout in Arabic and Persian.
 
-- PT-BR — Seis atalhos de pintura RGB para jogos, com os grupos de teclas disponíveis em um menu compacto.
-- EN — Six game RGB paint shortcuts, with generic key groups available in a compact disclosure.
+- PT-BR — Seis atalhos de pintura RGB para jogos, com os grupos de teclas disponíveis em um menu compacto. O menu fecha ao clicar fora ou ao sair com Tab.
+- EN — Six game RGB paint shortcuts, with generic key groups available in a compact disclosure that closes when clicking outside or tabbing away.
 
 ### Revisões anteriores / Previous updates
 

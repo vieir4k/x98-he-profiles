@@ -1351,6 +1351,20 @@ async function paintX98LightKeys({codes,keys,editor,isCurrent}){
 function ProfileX98LightTargets(){
     ze(false,12);
     const [busy,setBusy]=h.useState(false),[status,setStatus]=h.useState("");
+    const groupMenu=h.useRef(null);
+    const [groupsOpen,setGroupsOpen]=h.useState(false);
+    h.useEffect(()=>{
+        if(!groupsOpen)return;
+        const menu=groupMenu.current;
+        if(!menu)return;
+        const closeOutside=event=>{if(!menu.contains(event.target))menu.open=false};
+        document.addEventListener("pointerdown",closeOutside,true);
+        document.addEventListener("focusin",closeOutside);
+        return()=>{
+            document.removeEventListener("pointerdown",closeOutside,true);
+            document.removeEventListener("focusin",closeOutside);
+        };
+    },[groupsOpen]);
     const [heading,groups,arrows,numbers]=x98LightingTargetLabels[v.languageCode]??x98LightingTargetLabels.en;
     const pt=v.languageCode==="pt";
     const editor=b.state_lightCustomizationPage;
@@ -1375,7 +1389,7 @@ function ProfileX98LightTargets(){
         ...x98GameLighting.map(({name,keys})=>d.jsx(ProfileX98Action,{size:"sm",disabled:busy||!ready,"data-game-preset":name,
             "data-x98-tip":pt?"Pinta as teclas de "+name+" com a cor atual.":"Paint "+name+" keys with the current color.",
             onClick:()=>void paint(name,keys),children:name},name)),
-        d.jsxs("details",{className:"x98-light-groups",onKeyDown:event=>{
+        d.jsxs("details",{className:"x98-light-groups",ref:groupMenu,onToggle:event=>setGroupsOpen(event.currentTarget.open),onKeyDown:event=>{
             if(event.key!=="Escape"||!event.currentTarget.open)return;
             event.preventDefault();
             event.currentTarget.open=false;
