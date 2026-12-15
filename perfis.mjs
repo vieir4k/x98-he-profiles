@@ -1,4 +1,4 @@
-import { perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, publishX98Profile, requestX98Lighting, requestX98Restore, selectX98Slot } from "./index.b078bf5f.js";
+import { mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98KeyTest, publishX98Profile, requestX98Lighting, requestX98Restore, selectX98Slot } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -123,7 +123,7 @@ function slotData(snapshot, index, name) {
         deviceType: { id: deviceId },
         name,
         value: configs.find(group => group.sonProfile === 0)?.configs ?? [],
-        configValuesForAllSonProfiles: configs.map(group => group.configs),
+        configValuesForAllSonProfiles: Array.from({length:4}, (_, layer) => configs.find(group => group.sonProfile === layer)?.configs ?? []),
         magnetismModes: snapshot.磁轴.find(group => group.profile === index)?.modes ?? []
     });
 }
@@ -275,8 +275,21 @@ function download(data, name) {
 }
 
 const profileEvent = "attackshark-x98he-profile-confirmed";
+const profileFailureEvent = "attackshark-x98he-profile-failed";
 
-function activateSlot(index, active) {
+function describeBackup(profile) {
+    const layers = [profile.value, ...profile.configValuesForAllSonProfiles.slice(1, 4)];
+    const mappings = layers.reduce((count, layer) => count + layer.length, 0);
+    return [
+        mappings ? `Teclas · ${mappings} registros de configuração` : "Teclas · sem registros de mapeamento",
+        profile.magnetismModes.length ? "Ajustes magnéticos · incluídos" : "Ajustes magnéticos · ausentes",
+        !profile.lighting ? "RGB · ausente" :
+            profile.lighting.type === "LightOff" ? "RGB · desligado no backup" :
+                profile.lighting.picture ? "RGB · cores por tecla incluídas" : "RGB · efeito ativo incluído"
+    ];
+}
+
+export function activateSlot(index, active) {
     const device = keyboard();
     if (!isX98() || !device?.isOnline) throw new Error("Conecte o X98 HE para trocar de slot.");
     if (index === active && index === slot()) return Promise.resolve();
@@ -284,14 +297,19 @@ function activateSlot(index, active) {
         const finish = error => {
             clearTimeout(timer);
             window.removeEventListener(profileEvent, changed);
+            window.removeEventListener(profileFailureEvent, failed);
             if (error) reject(new Error(error));
             else resolve();
         };
         const changed = ({ detail }) => {
             if (detail.device === device && detail.index === index) finish();
         };
-        const timer = setTimeout(() => finish("O teclado não confirmou a troca de slot."), 7000);
+        const failed = ({ detail }) => {
+            if (detail.device === device && detail.index === index) finish(detail.message);
+        };
+        const timer = setTimeout(() => finish("O app não recebeu a confirmação da troca. Confira o slot ativo antes de tentar novamente."), 12000);
         window.addEventListener(profileEvent, changed);
+        window.addEventListener(profileFailureEvent, failed);
         if (!selectX98Slot(index)) finish("O slot não está disponível.");
     });
 }
@@ -313,26 +331,35 @@ export function mountProfiles(host, target) {
     panel.className = "attackshark-slots";
     panel.innerHTML = `
         <header>
-            <div><h1>Perfis do teclado</h1><p>O teclado tem 4 slots na memória interna. Com os atalhos Fn configurados, você pode trocar de slot mesmo com o driver fechado.</p></div>
-            <div class="slot-actions"><button type="button" data-community aria-expanded="false" aria-controls="x98-community-downloads">Usar download da Comunidade</button><button type="button" data-import>Importar backup dos 4 slots</button><button type="button" data-export>Exportar os 4 slots</button></div>
-        </header>
-        <div class="slot-guide">
-            <p><strong>Criar backup</strong> copia os ajustes atuais do teclado para o app. Por USB, inclui o RGB atual.</p>
-            <p><strong>Aplicar no teclado</strong> grava o backup do app na memória do slot ativo.</p>
-        </div>
-        <form id="x98-community-downloads" class="slot-community" hidden>
-            <p>Baixe a configuração em <strong>Comunidade → Compartilhamento de configuração</strong> e volte aqui para escolher o slot.</p>
+            <div><h1>Perfis do teclado</h1><p>Selecione um slot e salve via USB. O app mantém uma cópia do perfil gravado.</p></div>
             <div class="slot-actions">
-                <label>Configuração baixada <select name="profile" required></select></label>
-                <label>Slot de destino <select name="destination" required></select></label>
-                <button type="submit">Copiar para o slot</button>
-                <button type="button" data-community-close>Fechar</button>
+                <button type="button" data-slot="button" data-variant="outline" data-community aria-expanded="false" aria-controls="x98-community-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a5 5 0 0 1 .6-9.7 7 7 0 0 1 13 2.4 4 4 0 0 1 .4 7.6M12 11v10m-4-4 4 4 4-4"/></svg>Importar da Comunidade</button>
+                <button type="button" data-slot="button" data-variant="outline" data-key-test>Testar teclas</button>
+                <button type="button" data-slot="button" data-variant="outline" data-all>Backups <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="x98-files-menu" id="x98-backups" hidden>
+                    <button type="button" data-capture>Copiar slot ativo para o PC</button>
+                    <button type="button" data-import>Importar os 4 slots</button>
+                    <button type="button" data-export>Exportar os 4 slots</button>
+                    <button type="button" data-catalog-export hidden>Exportar perfis arquivados</button>
+                </div>
+            </div>
+        </header>
+        <form id="x98-community-downloads" class="slot-community" hidden>
+            <p>Escolha uma cópia baixada neste PC e o slot de destino. Para gerenciar publicações online, acesse <strong>Comunidade → Configurações do teclado → Meus compartilhamentos</strong>.</p>
+            <div class="slot-actions">
+                <div class="x98-download-field"><span>Perfil baixado neste PC</span><div data-download></div></div>
+                <button type="button" class="x98-delete-download" data-remove-download aria-label="Excluir download" data-x98-tip="Excluir esta cópia do PC. Os slots e a publicação online são preservados."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+                <div class="x98-download-field"><span>Slot de destino</span><div data-destination></div></div>
+                <button type="submit" data-slot="button" data-variant="default">Copiar para o slot</button>
+                <button type="button" data-slot="button" data-variant="outline" data-community-close>Fechar</button>
             </div>
         </form>
-        <table><thead><tr><th scope="col">Slot</th><th scope="col">Nome</th><th scope="col">Estado</th><th scope="col">Ações</th></tr></thead><tbody></tbody></table>
-        <div class="slot-confirm" hidden><p></p><button type="button" data-cancel>Cancelar</button><button type="button" data-continue>Confirmar</button></div>
+        <table><thead><tr><th scope="col">Slot</th><th scope="col">Perfil</th><th scope="col">Cópia no PC</th><th scope="col">Ações</th></tr></thead><tbody></tbody></table>
+        <dialog data-slot="alert-dialog-content" class="slot-confirm" role="alertdialog" aria-labelledby="x98-confirm-title" aria-describedby="x98-confirm-message">
+            <h2 id="x98-confirm-title"></h2><p id="x98-confirm-message"></p><ul hidden></ul>
+            <div class="slot-actions"><button type="button" data-slot="button" data-variant="outline" data-cancel autofocus>Cancelar</button><button type="button" data-slot="button" data-variant="default" data-continue>Confirmar</button></div>
+        </dialog>
         <p role="status" class="slot-status"></p>
-        <footer><button type="button" data-catalog-export hidden>Exportar perfis arquivados</button></footer>
         <input type="file" accept=".json,application/json" hidden>
     `;
     host.append(panel);
@@ -342,8 +369,31 @@ export function mountProfiles(host, target) {
     const confirmation = find(".slot-confirm");
     const community = find("#x98-community-downloads");
     const communityToggle = find("[data-community]");
-    const downloadedProfiles = community.elements.namedItem("profile");
-    const destinations = community.elements.namedItem("destination");
+    const downloadedProfiles = mountX98Picker(find("[data-download]"));
+    const destinations = mountX98Picker(find("[data-destination]"));
+    const removeDownload = find("[data-remove-download]");
+    let selectedDownload = 0, destination = 0;
+    function drawPickers() {
+        if (community.hidden) return;
+        const disabled = busy || !downloads.length;
+        const options = downloads.map(({ profile, date }, value) => {
+            const ts = Number(date);
+            const day = ts > 0 ? new Date(ts < 1e12 ? ts * 1000 : ts) : null;
+            const suffix = day && Number.isFinite(+day) ? " (" + day.toLocaleDateString("pt-BR") + ")" : "";
+            return { name: profile.name + suffix, value };
+        });
+        downloadedProfiles.render({
+            kind:"download", title:options.length ? "Perfil baixado" : "Nenhum perfil baixado",
+            items:options, current:selectedDownload, disabled,
+            onSelect:value => { selectedDownload = value; drawPickers(); }
+        });
+        destinations.render({
+            kind:"destination", title:"Slot de destino", current:destination, disabled,
+            items:indexes.map(value => ({ value, name:(value + 1) + " · " + (slots[value].name || defaultName(value)) })),
+            onSelect:value => { destination = value; drawPickers(); }
+        });
+        removeDownload.disabled = disabled;
+    }
     let downloads = [];
     let slots = emptySlots();
     let catalog = [];
@@ -367,9 +417,10 @@ export function mountProfiles(host, target) {
     function button(label, action, disabled, primary = false) {
         const node = document.createElement("button");
         node.type = "button";
+        node.dataset.slot = "button";
+        node.dataset.variant = primary ? "default" : "outline";
         node.textContent = label;
         node.disabled = disabled;
-        if (primary) node.className = "slot-primary";
         node.onclick = action;
         return node;
     }
@@ -386,13 +437,9 @@ export function mountProfiles(host, target) {
         }
         const wrapper = document.createElement("span");
         wrapper.className = "slot-tool";
-        const tooltip = document.createElement("span");
-        tooltip.className = "slot-tooltip";
-        tooltip.id = "x98-tip-" + key + "-" + index;
-        tooltip.setAttribute("role", "tooltip");
-        tooltip.textContent = description;
-        node.setAttribute("aria-describedby", tooltip.id);
-        wrapper.append(node, tooltip);
+        node.dataset.x98Tip = description;
+        node.setAttribute("aria-description", description);
+        wrapper.append(node);
         return wrapper;
     }
 
@@ -418,16 +465,26 @@ export function mountProfiles(host, target) {
         download({ format, version: profile.lighting ? 2 : 1, profile }, profileFilename(profile.name, index));
     }
 
-    function ask(message) {
+    function ask(message, details = [], confirm = "Confirmar") {
         if (stopped) return Promise.resolve(false);
+        status("");
+        confirmation.querySelector("h2").textContent = confirm;
         confirmation.querySelector("p").textContent = message;
-        confirmation.hidden = false;
+        const summary = confirmation.querySelector("ul");
+        summary.replaceChildren(...details.map(detail => {
+            const item = document.createElement("li");
+            item.textContent = detail;
+            return item;
+        }));
+        summary.hidden = !details.length;
+        find("[data-continue]").textContent = confirm;
+        confirmation.showModal();
         find("[data-cancel]").focus();
         return new Promise(resolve => { answer = resolve; });
     }
 
     function finish(accepted) {
-        confirmation.hidden = true;
+        if (confirmation.open) confirmation.close();
         answer?.(accepted);
         answer = undefined;
     }
@@ -450,97 +507,216 @@ export function mountProfiles(host, target) {
     function closeDownloads(restoreFocus = true) {
         community.hidden = true;
         communityToggle.setAttribute("aria-expanded", "false");
-        downloadedProfiles.replaceChildren();
+        downloadedProfiles.render({kind:"download", items:[], disabled:true, title:"Perfil baixado"});
+        destinations.render({kind:"destination", items:[], disabled:true, title:"Slot de destino"});
         downloads = [];
         if (restoreFocus) communityToggle.focus();
     }
 
     async function saveImported(index, profile) {
         if (profile.fn) throw new Error("Selecione um perfil do teclado.");
-        if (slots[index].profile && !await ask("Substituir o backup de “" + (slots[index].name || defaultName(index)) + "” no slot " + (index + 1) + "? O backup anterior ficará arquivado.")) return false;
+        const previous = slots[index].profile;
+        const message = previous
+            ? `Copiar “${profile.name}” para o slot ${index + 1} no app? A cópia anterior ficará no arquivo.`
+            : `Copiar “${profile.name}” para o slot ${index + 1} no app?`;
+        if (!await ask(message, describeBackup(profile), "Copiar para o app")) return false;
         save(index, { name: profile.name, profile, needsRestore: true });
         editing = null;
-        status("Backup importado no slot " + (index + 1) + (profile.lighting ? " com RGB." : " sem dados de RGB.") + " Para gravar, use Aplicar no teclado" + (active === index ? "." : " após ativar esse slot."));
+        status("Backup importado no slot " + (index + 1) + (profile.lighting ? " com RGB." : " sem dados de RGB.") + " Para gravar, use Salvar no teclado" + (active === index ? "." : " após ativar esse slot."));
         return true;
     }
 
+    let opened;
+    function dismissMenus() {
+        if (!opened) return;
+        opened.menu.hidden = true;
+        opened.trigger.setAttribute("aria-expanded", "false");
+        opened = null;
+    }
+    function dismissOutside(event) {
+        if (opened && !opened.menu.contains(event.target) && !opened.trigger.contains(event.target)) dismissMenus();
+    }
+    function linkMenu(trigger, menu) {
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.setAttribute("aria-controls", menu.id);
+        trigger.onclick = () => {
+            const wasOpen = opened?.menu === menu;
+            dismissMenus();
+            if (wasOpen) return;
+            opened = {trigger, menu};
+            menu.hidden = false;
+            trigger.setAttribute("aria-expanded", "true");
+            const box = trigger.getBoundingClientRect();
+            const top = box.bottom + 6;
+            menu.style.left = Math.max(8, box.right - menu.offsetWidth) + "px";
+            menu.style.top = Math.max(8, Math.min(innerHeight - menu.offsetHeight - 8,
+                top + menu.offsetHeight > innerHeight && box.top > menu.offsetHeight ? box.top - menu.offsetHeight - 6 : top)) + "px";
+            menu.querySelector("button:enabled:not([hidden])")?.focus({ preventScroll: true });
+        };
+        menu.addEventListener("keydown", event => {
+            if (event.key === "Escape" || event.key === "Tab") {
+                if(event.key === "Escape") event.preventDefault();
+                dismissMenus(); trigger.focus({preventScroll:true}); return;
+            }
+            const list = [...menu.querySelectorAll("button:enabled:not([hidden])")];
+            const i = list.indexOf(event.target), n = list.length;
+            const target = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+            if (target !== undefined) { event.preventDefault(); list[target]?.focus(); }
+        });
+        menu.addEventListener("click", event => {
+            if (event.target.closest("button")) {
+                dismissMenus();
+                trigger.focus({ preventScroll: true });
+            }
+        }, true);
+    }
+
+    linkMenu(find("[data-all]"), find("#x98-backups"));
+    function assertActive(device, index) {
+        if (stopped || !indexes.includes(index) || !device?.isOnline || keyboard() !== device || slot() !== index)
+            throw new Error("Confira o teclado conectado e o slot ativo.");
+    }
+
+    async function currentProfile(device, index, entry) {
+        assertActive(device, index);
+        const snapshot = currentSnapshot();
+        const layers = snapshot.configs?.filter(layer => layer.profile === index);
+        if (!layers || ![0,1,2,3].every(n => layers.some(layer => layer.sonProfile === n && Array.isArray(layer.configs))))
+            throw new Error("Use Ler do teclado antes de salvar os ajustes deste slot.");
+        const profile = slotData(snapshot, index, profileName(entry.name || defaultName(index)));
+        const lighting = device.deviceType.connect === "usb" ? await requestX98Lighting(device, index) : entry.profile?.lighting;
+        assertActive(device, index);
+        return safeProfile({ ...profile, reportRate: device.其他设置?.reportRate, lighting });
+    }
+
+    async function capture(index, entry) {
+        const device = keyboard();
+        assertActive(device, index);
+        if (entry.needsRestore && !await ask("Substituir a cópia importada pelos ajustes atuais do teclado? A cópia anterior ficará arquivada.")) return;
+        const profile = await currentProfile(device, index, entry);
+        save(index, { name: profile.name, profile });
+        status(device.deviceType.connect === "usb" ? "Cópia salva no PC com o RGB atual." : "Cópia salva no PC. Conecte por USB para atualizar o RGB.");
+    }
+
+    async function storeOnDevice(index, entry, imported) {
+        const device = keyboard();
+        assertActive(device, index);
+        if (device.deviceType.connect !== "usb") throw new Error("Conecte o teclado por USB.");
+        const profile = imported || await currentProfile(device, index, entry);
+        if (imported && profile.lighting && profile.lighting.type !== "LightOff" &&
+            !device.deviceType.lightLayout?.types?.some(mode => mode.type === profile.lighting.type))
+            throw new Error("O efeito RGB é incompatível com o teclado conectado.");
+        const origin = imported ? "a cópia do PC" : "os ajustes atuais do app";
+        if (!await ask(`Salvar “${profile.name}” no slot ${index + 1} usando ${origin}? Os ajustes correspondentes serão substituídos.`,
+            describeBackup(profile), "Salvar no teclado")) return;
+        assertActive(device, index);
+        if (!imported && JSON.stringify(slotData(currentSnapshot(), index, profile.name)) !==
+            JSON.stringify(safeProfile({...profile, lighting:undefined, reportRate:undefined})))
+            throw new Error("Os ajustes mudaram. Confira o perfil e tente novamente.");
+        status("Gravando e conferindo o perfil…");
+        await requestX98Restore(device, index, profile);
+        assertActive(device, index);
+        if (imported && profile.lighting) {
+            try { await requestX98Lighting(device, index, profile.lighting); }
+            catch (error) { throw new Error("Teclas e ajustes magnéticos gravados. RGB: " + error.message); }
+        }
+        assertActive(device, index);
+        try { save(index, {name:profile.name, profile, needsRestore:false}); }
+        catch { throw new Error("Perfil gravado no teclado. Não foi possível salvar a cópia no PC."); }
+        status("Perfil salvo no slot " + (index + 1) + " e no PC" + (profile.lighting ? " com RGB." : "."));
+    }
+
+    find("[data-capture]").onclick = () => run(() => capture(active, slots[active]), "Copiando slot…");
+
     function appendSlotActions(actions, index, entry) {
         const offline = !connected || index !== active;
-        const addAction = (key, label, action, disabled, primary = false, description = label, showLabel = false) => {
-            actions.append(iconButton(key, label, action, disabled, index, primary, description, showLabel));
+        const menu = document.createElement("div");
+        menu.className = "x98-files-menu";
+        menu.id = "x98-menu-" + index;
+
+        const more = button("", null, busy || !ready);
+        more.className = "slot-more";
+        more.dataset.focus = "more" + index;
+        more.dataset.x98Tip = "Mais ações do slot " + (index + 1);
+        more.setAttribute("aria-label", more.dataset.x98Tip);
+        more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>';
+        linkMenu(more, menu);
+        const addAction = (key, label, action, disabled, primary = false, description = label) => {
+            if (offline && (key === "restore" || key === "save")) return;
+            const main = key === "save";
+            const item = iconButton(key, label, action, disabled, index, main && primary, description, true);
+            if (main) actions.append(item);
+            else {
+                const child = item.querySelector("button");
+                child.removeAttribute("data-slot");
+                child.className = "slot-icon slot-labeled";
+                menu.append(child);
+            }
         };
-        addAction("import", "Importar JSON", () => { importIndex = index; file.click(); }, busy || !ready,
-            false, "Carrega um arquivo JSON como backup deste slot no app. Depois, use Aplicar no teclado para gravá-lo.");
-        addAction("rename", "Renomear perfil", () => {
-            editing = index;
-            draft = entry.name || defaultName(index);
-            render();
-            find('[data-focus="name' + index + '"]')?.select();
-        }, busy || !ready, false, "Altera o nome deste perfil na lista do app.");
-        addAction("save", "Criar backup", () => run(async () => {
-            const name = profileName(entry.name || defaultName(index));
-            const device = keyboard();
-            if (index !== slot() || !device?.isOnline) throw new Error("Ative este slot para salvar.");
-            if (entry.needsRestore && !await ask("Substituir o backup importado pelos ajustes atuais do teclado? Para gravar o perfil importado, cancele e use Aplicar no teclado.")) return;
-            if (keyboard() !== device || slot() !== index) throw new Error("O slot mudou antes da leitura.");
-            const profile = slotData(currentSnapshot(), index, name);
-            const lighting = device.deviceType.connect === "usb" ? await requestX98Lighting(device, index) : entry.profile?.lighting;
-            if (keyboard() !== device || slot() !== index) throw new Error("O slot mudou durante a leitura.");
-            save(index, { name, profile: safeProfile({ ...profile, reportRate: device.其他设置?.reportRate, lighting }) });
-            status(device.deviceType.connect === "usb" ? "Backup salvo com o RGB atual." : lighting ? "Backup salvo com o RGB anterior. Use USB para atualizar a iluminação." : "Backup salvo. Conecte por USB para incluir o RGB atual.");
-        }, "Criando backup…"), busy || !ready || offline, false,
-            (offline ? "Ative este slot primeiro. " : "") + "Copia os ajustes atuais do teclado para o app e substitui o backup desta linha.", true);
+        addAction("import", "Importar perfil", () => { importIndex = index; file.click(); }, busy || !ready,
+            false, "Importa o JSON para o app. Use Salvar no teclado para concluir a gravação.");
+        const usb = keyboard()?.deviceType?.connect === "usb";
+        const pending = entry.needsRestore && entry.profile;
+        if (usb) {
+            addAction("save", "Salvar no teclado", () => run(
+                () => storeOnDevice(index, entry, pending || null), "Preparando perfil…"),
+                busy || !ready || offline, true, pending
+                    ? "Grava o perfil importado neste slot e mantém a cópia no app."
+                    : "Grava os ajustes atuais do slot e salva uma cópia no app.");
+        } else {
+            addAction("save", "Salvar no PC", () => run(() => capture(index, entry)), busy || !ready || offline, false,
+                "Salva uma cópia local. Use USB para gravar o perfil no teclado.");
+        }
         if (entry.profile) {
             const profile = entry.profile;
-            addAction("export", "Baixar JSON", () => exportOne(profile, index), busy || !ready,
+            addAction("export", "Exportar perfil", () => exportOne(profile, index), busy || !ready,
                 false, "Baixa o backup deste slot como arquivo JSON com o nome do perfil.");
             addAction("publish", "Publicar na Comunidade", () => run(async () => {
                 if (!app.currentUser) throw new Error("Entre na sua conta para publicar um perfil.");
                 if (!await ask("Publicar “" + profile.name + "” na Comunidade da Attack Shark? Outros usuários poderão baixar os mapeamentos e ajustes magnéticos. O RGB fica no seu backup local.")) return;
                 status("Publicando na Comunidade…");
                 await publishX98Profile(profile);
-                status("Perfil publicado. Para baixá-lo, abra Comunidade → Compartilhamento de configuração → Minhas ações.");
+                status("Perfil publicado. Para baixá-lo, abra Comunidade → Configurações do teclado → Meus compartilhamentos.");
             }), busy || !ready, false, "Publica os mapeamentos e ajustes magnéticos para outros usuários. O RGB fica no backup local.");
             addAction("remove", "Remover backup", () => run(async () => {
-                if (!await ask("Remover e arquivar o backup do slot " + (index + 1) + "? Os backups abaixo sobem uma posição. Use Aplicar no teclado para gravar os backups nas novas posições.")) return;
+                if (!await ask("Remover e arquivar o backup do slot " + (index + 1) + "? Os backups abaixo sobem uma posição. Use Salvar no teclado para gravar os backups nas novas posições.")) return;
                 saveCatalog(addToCatalog(catalog, [profile]));
                 const updated = removeSlotBackup(slots, index);
                 writeSlots(updated);
                 slots = updated;
                 editing = null;
                 draft = undefined;
-                status("Backup arquivado. Perfil 4 ficou disponível. Use Aplicar no teclado para gravar os backups nas novas posições.");
+                status("Backup arquivado. Perfil 4 ficou disponível. Use Salvar no teclado para gravar os backups nas novas posições.");
             }), busy || !ready, false, "Arquiva a cópia do app e sobe os backups da lista. A memória do teclado só muda ao aplicar um backup.");
-            addAction("restore", "Aplicar no teclado", () => run(async () => {
-                const device = keyboard();
-                if (!device?.isOnline || slot() !== index) throw new Error("Ative este slot para aplicar o backup.");
-                if (device.deviceType.connect !== "usb") throw new Error("Conecte o teclado por USB para aplicar o backup.");
-                if (profile.lighting && profile.lighting.type !== "LightOff" &&
-                    !device.deviceType.lightLayout?.types?.some(mode => mode.type === profile.lighting.type)) {
-                    throw new Error("O efeito RGB é incompatível com o teclado conectado.");
-                }
-                if (!await ask("Aplicar o backup e substituir os ajustes deste slot" + (profile.lighting ? ", incluindo o RGB salvo?" : "?"))) return;
-                if (keyboard() !== device || slot() !== index) throw new Error("O slot ativo mudou.");
-                status("Gravando e conferindo o perfil no teclado…");
-                await requestX98Restore(device, index, profile);
-                if (profile.lighting) {
-                    try { await requestX98Lighting(device, index, profile.lighting); }
-                    catch (error) { throw new Error("Teclas e ajustes magnéticos restaurados. RGB: " + error.message); }
-                }
-                if (entry.needsRestore) save(index, { ...entry, needsRestore: false });
-                status(profile.lighting ? "Perfil aplicado no teclado com RGB." : "Perfil aplicado no teclado.");
-            }), busy || !ready || offline, true,
-                (offline ? "Ative este slot primeiro. " : "") + "Via USB, grava este backup na memória do teclado e substitui os ajustes atuais do slot.", true);
+            if (!pending && usb) addAction("restore", "Restaurar cópia do PC", () => run(
+                () => storeOnDevice(index, entry, profile), "Preparando restauração…"), busy || !ready || offline,
+                false, "Substitui os ajustes do slot pela última cópia salva no app.");
         }
+        actions.append(more, menu);
     }
 
     function renderSlotName(cell, index, entry) {
         if (editing !== index) {
-            cell.textContent = entry.name || defaultName(index);
+            const name = entry.name || defaultName(index);
+            const edit = button(name, () => {
+                editing = index;
+                draft = name;
+                render();
+                find('[data-focus="name' + index + '"]')?.select();
+            }, busy || !ready);
+            edit.className = "x98-name";
+            edit.removeAttribute("data-slot");
+            edit.dataset.focus = "rename" + index;
+            edit.dataset.x98Tip = "Renomear perfil";
+            edit.setAttribute("aria-label", "Renomear " + name);
+            edit.insertAdjacentHTML("beforeend", '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15Z"/></svg>');
+            cell.append(edit);
             return;
         }
         const input = document.createElement("input");
         input.type = "text";
+        input.dataset.slot = "input";
         input.maxLength = 64;
         input.value = draft ?? entry.name;
         input.disabled = busy;
@@ -552,6 +728,7 @@ export function mountProfiles(host, target) {
             draft = undefined;
             render();
             find('[data-focus="rename' + index + '"]')?.focus();
+            find('[data-focus="more' + index + '"]')?.focus();
         };
         const commit = () => run(() => {
             const name = profileName(input.value || defaultName(index));
@@ -560,6 +737,7 @@ export function mountProfiles(host, target) {
             status("Nome atualizado no app.");
         });
         input.onkeydown = event => {
+            if (event.isComposing) return;
             if (event.key === "Enter") void commit();
             if (event.key === "Escape") cancel();
         };
@@ -573,6 +751,11 @@ export function mountProfiles(host, target) {
 
     function render() {
         if (stopped) return;
+        dismissMenus();
+        panel.setAttribute("aria-busy", String(busy || !ready));
+        find("[data-all]").disabled = busy || !ready;
+        find("[data-capture]").disabled = busy || !ready || !connected || !indexes.includes(active);
+        find("[data-key-test]").disabled = busy || !connected;
         const focus = document.activeElement?.dataset?.focus;
         const body = find("tbody");
         const rows = document.createDocumentFragment();
@@ -581,33 +764,44 @@ export function mountProfiles(host, target) {
             const row = document.createElement("tr");
             rows.append(row);
             row.toggleAttribute("data-active", index === active);
-            row.insertCell().textContent = String(index + 1);
+            const number = row.insertCell();
+            number.textContent = String(index + 1);
+            if (index === active) {
+                const badge = document.createElement("span");
+                badge.dataset.slot = "badge";
+                badge.dataset.variant = "secondary";
+                badge.textContent = "Ativo";
+                number.append(badge);
+            }
             renderSlotName(row.insertCell(), index, entry);
             const state = row.insertCell();
-            const label = document.createElement("span");
-            label.textContent = index === active ? "Ativo" : entry.profile && !entry.needsRestore ? "Com backup" : entry.profile ? "" : "Sem backup";
-            state.append(label);
-            if (entry.needsRestore) {
-                const pending = document.createElement("small");
-                pending.className = "slot-pending";
-                pending.textContent = "Pendente de aplicação";
-                state.append(pending);
+            state.textContent = !entry.profile ? "Sem backup" : entry.needsRestore ? "Pronto para gravar" : "Salvo";
+            if (entry.needsRestore) state.className = "slot-wait";
+            if (entry.profile) {
+                const rgb = document.createElement("small");
+                rgb.textContent = entry.profile.lighting ? "Com RGB" : "Sem RGB";
+                state.append(rgb);
             }
-            const actions = row.insertCell();
+            const cell = row.insertCell();
+            const actions = document.createElement("div");
             actions.className = "slot-actions";
-            if (index !== active) actions.append(button("Ativar", () => run(async () => {
-                await activateSlot(index, active);
-                active = index;
-                status((entry.name || defaultName(index)) + " ativado.");
-            }, "Trocando de perfil…"), busy || !ready || !connected));
+            cell.append(actions);
+            if (index !== active) {
+                const activate = button("Ativar", () => run(async () => {
+                    await activateSlot(index, active);
+                    active = index;
+                    status((entry.name || defaultName(index)) + " ativado.");
+                }, "Trocando de perfil…"), busy || !ready || !connected);
+                activate.dataset.activate = String(index);
+                actions.append(activate);
+            }
             appendSlotActions(actions, index, entry);
         }
         body.replaceChildren(rows);
         find("[data-import]").disabled = busy || !ready;
         find("[data-export]").disabled = busy || !ready;
         communityToggle.disabled = busy || !ready;
-        downloadedProfiles.disabled = busy || !downloads.length;
-        destinations.disabled = busy || !downloads.length;
+        drawPickers();
         find(".slot-community button[type=submit]").disabled = busy || !downloads.length;
         find("[data-catalog-export]").hidden = !catalog.length;
         find("[data-catalog-export]").disabled = busy || !ready;
@@ -615,41 +809,62 @@ export function mountProfiles(host, target) {
     }
 
     find("[data-cancel]").onclick = () => finish(false);
+    find("[data-key-test]").onclick = () => openX98KeyTest();
     find("[data-continue]").onclick = () => finish(true);
-    confirmation.onkeydown = event => { if (event.key === "Escape") finish(false); };
+    confirmation.oncancel = event => { event.preventDefault(); finish(false); };
     find("[data-community-close]").onclick = () => closeDownloads();
+    community.onkeydown = event => {
+        if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); closeDownloads(); }
+    };
     communityToggle.onclick = () => {
         if (!community.hidden) { closeDownloads(); return; }
         void run(async () => {
             const db = paths.DBPATH;
             const items = await records.getAllItems(db.CONFIG_NEW, db.CONFIG_NEW_BUFFER);
             if (stopped) return;
+            downloads = [];
             for (const item of items.sort((a, b) => b.create_at - a.create_at)) {
                 if (!/^config(?::|$)/.test(item.screen_type)) continue;
                 try {
                     const profile = catalogProfile(decodeProfileX98Record(item.data));
-                    downloads.push({ profile, date: item.create_at });
+                    downloads.push({ profile, date: item.create_at, record: item });
                 } catch { /* Ignore records for other devices or formats. */ }
             }
-            downloadedProfiles.replaceChildren(...downloads.map(({ profile, date }, index) => {
-                const timestamp = Number(date);
-                const when = timestamp > 0 ? new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp) : null;
-                const suffix = when && Number.isFinite(+when) ? " (" + when.toLocaleDateString("pt-BR") + ")" : "";
-                return new Option(profile.name + suffix, String(index));
-            }));
-            if (!downloads.length) downloadedProfiles.add(new Option("Nenhuma configuração compatível baixada", ""));
-            destinations.replaceChildren(...indexes.map(index => new Option(
-                (index + 1) + " · " + (slots[index].name || defaultName(index)), String(index))));
-            destinations.selectedIndex = indexes.includes(active) ? active : 0;
+            selectedDownload = 0;
+            destination = indexes.includes(active) ? active : 0;
             community.hidden = false;
             communityToggle.setAttribute("aria-expanded", "true");
             status("");
         }, "Lendo configurações baixadas…");
     };
+    removeDownload.onclick = () => {
+        const entry = downloads[selectedDownload];
+        if (!entry || busy) return;
+        void run(async () => {
+            if (!await ask("Excluir o download “" + entry.profile.name + "” deste PC?",
+                ["Os slots, os backups e a publicação na Comunidade serão preservados."], "Excluir download") || stopped) return;
+            const { CONFIG_NEW: meta, CONFIG_NEW_BUFFER: data } = paths.DBPATH;
+            const { record } = entry;
+            const items = await records.getAllItems(meta, data);
+            const current = items.filter(item => item.id === record.id);
+            if (stopped || !record.id || current.length !== 1 ||
+                current[0].create_at !== record.create_at || current[0].screen_type !== record.screen_type ||
+                current[0].data.length !== record.data.length || !current[0].data.every((byte,i) => byte === record.data[i])) {
+                throw new Error("A lista mudou. Feche e abra a importação novamente.");
+            }
+            if (!await records.deleteItem(current[0], meta, data)) {
+                const restored = await records.saveItemToDb(current[0], meta, data);
+                throw new Error(restored ? "Exclusão cancelada. A cópia foi mantida." : "Não foi possível confirmar a exclusão. Confira a lista.");
+            }
+            downloads.splice(selectedDownload, 1);
+            selectedDownload = Math.max(0, Math.min(selectedDownload, downloads.length - 1));
+            status("Download excluído deste PC.");
+        });
+    };
     community.onsubmit = event => {
         event.preventDefault();
-        const entry = downloads[Number(downloadedProfiles.value)];
-        const index = Number(destinations.value);
+        const entry = downloads[selectedDownload];
+        const index = destination;
         if (!entry || !indexes.includes(index)) return;
         void run(async () => {
             if (await saveImported(index, entry.profile)) closeDownloads(false);
@@ -673,7 +888,7 @@ export function mountProfiles(host, target) {
                 const profile = importData(data, "", index);
                 await saveImported(index, profile);
             } else {
-                if (data.format !== libraryFormat) throw new Error("Para importar um perfil individual, use Importar JSON no slot de destino.");
+                if (data.format !== libraryFormat) throw new Error("Para importar um perfil individual, use ⋯ → Importar perfil no slot de destino.");
                 const imported = data.version === 3 ? normalizeSlots(data.slots) :
                     [1, 2].includes(data.version) && arrayOfRecords(data.profiles, 4) && object(data.aliases)
                         ? mergeLegacy(data.profiles.map(profile => safeProfile(profile)), data.aliases) : null;
@@ -684,7 +899,7 @@ export function mountProfiles(host, target) {
                 writeSlots(slots);
                 editing = null;
                 draft = undefined;
-                status("Backup importado no app. Ative cada slot desejado e use Aplicar no teclado para gravá-lo.");
+                status("Backup importado no app. Ative cada slot desejado e use Salvar no teclado para gravá-lo.");
             }
         });
     };
@@ -694,6 +909,11 @@ export function mountProfiles(host, target) {
         active = detail.index;
         if (!busy) render();
     };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
+    window.addEventListener("blur", dismissMenus);
+    window.addEventListener("resize", dismissMenus);
+    host.closest(".attackshark-profile-page")?.addEventListener("scroll", dismissMenus);
     window.addEventListener(profileEvent, sync);
     const timer = setInterval(() => {
         if (document.hidden || keyboard()?.isOnline === connected) return;
@@ -716,9 +936,16 @@ export function mountProfiles(host, target) {
     }).catch(error => status(error.message, true));
     return () => {
         stopped = true;
+        downloadedProfiles.dispose();
+        destinations.dispose();
         finish(false);
         clearInterval(timer);
         window.removeEventListener(profileEvent, sync);
+        window.removeEventListener("resize", dismissMenus);
+        document.removeEventListener("pointerdown", dismissOutside, true);
+        document.removeEventListener("focusin", dismissOutside);
+        window.removeEventListener("blur", dismissMenus);
+        host.closest(".attackshark-profile-page")?.removeEventListener("scroll", dismissMenus);
         panel.remove();
     };
 }

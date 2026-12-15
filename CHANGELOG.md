@@ -1,5 +1,23 @@
 # Histórico de mudanças / Changelog
 
+## Revisão da branch principal / Main branch update
+
+- PT-BR — Switches magnéticos reaproveita o diagrama das 102 teclas e atualiza os valores sem recriar o SVG. A posição das setas é consistente entre telas. Os valores de curso e as legendas do teclado numérico cabem nos limites das teclas.
+- EN — Magnetic Switches reuses the 102-key diagram and updates values in place. Arrow keys align consistently across screens. Travel values and numpad legends stay inside the keycaps.
+- PT-BR — O editor RGB apresenta o teclado e as ferramentas de cor juntos. A caneta começa no amarelo do tema e as ações de camada ficam em Memória de iluminação. O cartão do teclado dá destaque ao modelo e à conexão. A IA ficou na barra superior.
+- EN — The RGB editor keeps the keyboard and color tools together. The brush starts with the theme yellow and layer actions sit in Lighting memory. The device card highlights the model and connection. The assistant is in the top bar.
+
+### Revisões anteriores / Previous updates
+
+- PT-BR — Diagramas maiores em Teclado e Camada Fn, valores de curso com zeros finais reduzidos, barra de seleção compacta e novo seletor de taxa de atualização. As dicas de ajuda acompanham os limites da janela. Perfis traz a importação da Comunidade no cabeçalho, dois seletores escuros e exclusão de downloads locais com confirmação. Excluir um download preserva os quatro slots e as publicações.
+- EN — Larger keyboard and Fn diagrams, compact travel values, a streamlined selection toolbar and a new polling rate picker. Help popovers adapt to the window edges. Profiles exposes Community imports in the header with two dark pickers and a confirmation before removing a download. Removing a local download leaves onboard slots and online posts intact.
+
+- PT-BR — Novas telas de Conta, Configurações e Macros. Confirmação da restauração em Configurações. Menu de idioma com fechamento externo, paginação com navegação por teclado e mensagem única na Comunidade. Salvar no teclado mantém uma cópia no PC. Fn + F1–F4 passam a alternar os perfis por padrão na primeira camada Windows sem personalização. O interruptor grava diretamente por USB.
+- EN — Redesigned Account, Settings and Macros. Confirmed reset under Settings, outside-click language dismissal, accessible pagination and a single Community loading message. Saving to the keyboard keeps a PC copy. Fn + F1–F4 default to profile switching on the unmodified first Windows layer. The toggle writes over USB without a prompt.
+
+- PT-BR — Tema escuro com detalhes em amarelo, navegação agrupada, perfil ativo na barra superior e iluminação com seletor e prévia lado a lado. Seletor único de perfil, uma ação principal por slot, menus por teclado, relevo em SVG, novos ícones e tela de carregamento. Confirmação para restaurar o teclado. Abas de texto, cache de geometria, montagem das camadas RT sob demanda e pausa das atualizações da interface em segundo plano.
+- EN — Dark theme with yellow highlights, grouped navigation, an active-profile shortcut and side-by-side lighting controls and preview. Unified profile selector, one primary action per slot, keyboard-accessible menus, shaded SVG keycaps, updated icons and loading screen. Factory reset confirmation. Text tabs, cached key geometry, on-demand RT layers and suspended background UI updates.
+
 ## v1.0.0
 
 ### Português

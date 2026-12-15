@@ -2,6 +2,7 @@
 *.zip
 *.json
 *.png
+!docs/images/*.png
 *.log
 node_modules/
 perfil-x98he-original/

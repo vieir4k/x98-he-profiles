@@ -1,13 +1,24 @@
 # X98 HE Profiles
 
-[Baixar a versão atual](https://github.com/vieir4k/x98-he-profiles/releases/latest) · [English](README.en.md) · [Histórico de mudanças](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
+[English](README.en.md) · [Histórico de mudanças](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
 Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, testada no X98 HE com ID interno **2964**. O projeto contém o instalador da modificação, JavaScript e CSS. Use a instalação oficial do fabricante como base.
+
+As telas e instruções deste README correspondem à branch principal. O pacote publicado em Releases corresponde à versão v1.0.0.
+
+![Switches magnéticos e ajustes de Rapid Trigger](docs/images/switches.png)
+
+## Como navegar
+
+- **Teclado** reúne Mapeamento, Switches magnéticos, Teclas avançadas e Outros ajustes. A taxa de comunicação fica em Outros ajustes. As teclas Fn e a gravação de macros mantêm áreas próprias.
+- **Iluminação** reúne Efeitos, Editar RGB e Meus trabalhos. Selecione um efeito à esquerda. A prévia à direita usa as cores do teclado. Os botões abaixo abrem os ajustes de switches, teclas avançadas e macros.
+- O seletor no topo mostra o slot ativo e o nome do perfil. Clique nele para trocar de slot ou abrir **Gerenciar perfis**. Em **Perfis**, cada linha mostra a ação principal. O menu **⋯** reúne as demais ações do slot. **Pronto para gravar** indica que a cópia ainda precisa ser gravada.
+- **Configurações** reúne versões, atualizações, inicialização e restauração de fábrica. Restaurar pede confirmação. **Conta** reúne dados de cadastro e troca de senha. O menu de idioma fecha com Esc ou ao clicar fora.
 
 ## Instalação e remoção
 
 1. Confirme que o seu X98 HE funciona com o Attack Shark Driver v4 **3.1.12**. Feche o app, inclusive na bandeja do Windows.
-2. Baixe e extraia `Attack-Shark-X98-HE-Perfis-e-PTBR.zip` na página da versão. Abra o PowerShell na pasta extraída e execute `powershell -ExecutionPolicy Bypass -File .\Instalar-Perfis.ps1`.
+2. Obtenha o código com `git clone https://github.com/vieir4k/x98-he-profiles.git`. Abra o PowerShell na pasta do repositório e execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar-Perfis.ps1`.
 3. Abra o driver novamente. Para remover a modificação, feche o driver e rode o mesmo comando com `-Remover`.
 
 O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção e rejeita versões incompatíveis. Use `-AppRoot` para indicar outra pasta `resources\app`. Uma atualização oficial pode substituir a modificação. Para buscar o driver original, consulte a [página de downloads da Attack Shark](https://attackshark.com/pages/driver-download) e confirme o modelo e a versão antes de instalar.
@@ -15,17 +26,31 @@ O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção
 ## Perfis e backups
 
 - **Slots do teclado** são as quatro posições físicas. **Ativar** alterna a posição em uso. O selo **Ativo** acompanha a confirmação do driver.
-- O ícone **Importar JSON** fica em cada uma das quatro linhas. Confirme a substituição quando o slot já tiver um backup. Para enviar os ajustes ao teclado, ative a posição e use **Aplicar no teclado** na própria linha.
+- Em **Perfis**, abra **⋯ → Importar perfil** no slot de destino e escolha o JSON. Confirme a substituição se houver uma cópia. Para gravar os ajustes no teclado, ative o slot e use **Salvar no teclado**. O menu **Backups** reúne a importação e exportação dos quatro slots e a exportação de perfis arquivados.
 - **Remover backup** e a substituição de um backup preservam a versão anterior nos perfis arquivados, disponíveis para exportação. A configuração gravada no teclado só muda ao aplicar um backup.
-- **Criar backup** captura o slot ativo. Por USB, o backup inclui o efeito ativo e, quando usado, o desenho por tecla da camada ativa. Outras camadas RGB, animações e a camada Fn ficam fora desse arquivo.
-- **Fn + F1–F4** seleciona os quatro slots quando o interruptor **Trocar perfis** está ligado e o firmware aceita a configuração. Desligue o interruptor para restaurar as quatro funções de fábrica. O aviso aparece na janela do driver.
-- Com a conta conectada, use **Publicar na Comunidade** na linha de um backup para compartilhar mapeamentos e ajustes magnéticos. O app pede confirmação da publicação. O RGB fica no backup JSON.
-- Para recuperar uma publicação, abra **Comunidade → Compartilhamento de configuração → Minhas ações** e baixe a configuração. Em **Perfis do teclado → Usar download da Comunidade**, escolha a configuração e o slot. Use **Aplicar no teclado** para gravar.
+- **Salvar no teclado** grava a cópia importada quando o slot indica **Pronto para gravar**. Nos demais slots, grava os ajustes atuais do app. Confira a origem e o destino antes de confirmar. Uma cópia fica no PC. Clique no nome para renomear. Para guardar apenas uma cópia local, use **Backups → Copiar slot ativo para o PC**. A captura por USB inclui o efeito atual e a pintura da camada ativa quando disponível. Outras camadas RGB, animações e Fn ficam fora do arquivo.
+- **Fn + F1–F4**. A modificação ativa a troca de perfis no primeiro uso por USB da camada Fn 1 do Windows se os quatro atalhos corresponderem aos valores originais. Configurações personalizadas são preservadas nessa verificação. Em **Camada Fn**, o interruptor grava diretamente sem confirmação. Ao desligar, as quatro funções originais voltam. O app guarda sua escolha localmente até uma restauração de fábrica. Remover o app não desfaz as gravações no teclado.
+- Com a conta conectada, use **⋯ → Publicar na Comunidade** na linha de um backup para compartilhar mapeamentos e ajustes magnéticos. O app pede confirmação da publicação. O RGB fica no backup JSON.
+- Em **Perfis → Importar da Comunidade**, escolha um download local e um slot. Use **Copiar para o slot** para atualizar a cópia no app e **Salvar no teclado** para gravá-la. A lixeira ao lado do download só exclui a cópia baixada no PC, após confirmação. Gerencie publicações online em **Comunidade → Configurações do teclado → Meus compartilhamentos**.
 
 Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita perfis individuais v1/v2 e backups de quatro slots v3, além de backups legados v1/v2 com até quatro perfis. A exportação de arquivados usa o formato `attack-shark-x98-he-catalog` v1.
+
+## Telas
+
+| Editor RGB | Perfis do teclado |
+| --- | --- |
+| ![Prévia RGB com ferramentas de cor e camada](docs/images/rgb.png) | ![Quatro slots e ações de backup](docs/images/profiles.png) |
+
+[Mais capturas](docs/images) · [Editor RGB em janela menor](docs/images/rgb-compact.png)
 
 ## Desenvolvimento
 
 `Instalar-Perfis.ps1` aplica alterações ao driver instalado. `perfis.mjs` implementa o painel e os formatos de backup. `interface.css` contém os estilos. Rode `node --check perfis.mjs` e valide instalação e remoção em uma cópia dos arquivos originais antes de testar no teclado.
 
 Projeto independente. O driver oficial, o firmware e os ativos do fabricante são obtidos à parte. O repositório deve conter apenas os arquivos da modificação e sua documentação. Exporte perfis pessoais para um local separado.
+
+O tema adapta os componentes e tokens do shadcn/ui ao React embarcado no driver. Veja [a licença](SHADCN-LICENSE.md) e [a revisão da interface](REVISAO.md).
+
+## Desempenho
+
+No PC usado para validar o driver, a mediana para abrir **Switches magnéticos** caiu de **1.285 ms para 83 ms** em cinco entradas por versão. As 30 trocas consecutivas do menu lateral foram concluídas. A medição cobre a interface e os tempos variam por máquina. Veja os [resultados e o método](REVISAO.md).
