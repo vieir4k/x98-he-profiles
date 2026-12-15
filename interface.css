@@ -1611,6 +1611,11 @@ body :is(.attackshark-help-tip,.x98-hint)[data-side=right]::after { left:-5px; t
   padding-inline:8px 2px;
 }
 #app .x98-header-tools:empty { display:none; }
+/* Native window dragging intercepts outside clicks before Electron's renderer sees them. */
+body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[open])
+  #app :is(.electron__drag, .x98-shell > :first-child) {
+  -webkit-app-region:no-drag !important;
+}
 #app .x98-header-tools .x98-assist { margin:0; }
 #app .x98-header-tools .x98-current span { flex:none; }
 #app .x98-header-tools .x98-current:hover { background:#292a2e; }

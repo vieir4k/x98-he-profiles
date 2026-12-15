@@ -2,6 +2,9 @@
 
 ## Revisão da branch principal / Main branch update
 
+- PT-BR — Clicar fora fecha os seletores mesmo na barra superior. Clicar no fundo dos diálogos fecha a tela como Cancelar.
+- EN — Outside clicks dismiss pickers even in the title bar. Clicking the backdrop dismisses dialogs without confirming.
+
 - PT-BR — Comparação por tecla antes de gravar, histórico local com até três versões por slot, diagnóstico USB por etapa e teste rápido de pressão e soltura junto ao Rapid Trigger.
 - EN — Per-key comparison before writing, local recovery history with up to three versions per slot, USB operation diagnostics, and a press/release test next to Rapid Trigger.
 

@@ -1,4 +1,4 @@
-import { mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98KeyTest, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel } from "./index.b078bf5f.js";
+import { mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98KeyTest, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -829,6 +829,11 @@ export function mountProfiles(host, target) {
 
     const recoveryDialog = find("[data-recovery-dialog]");
     const diagnosticDialog = find("[data-diagnostic-dialog]");
+    const unbindBackdrops = [
+        bindX98Backdrop(confirmation,()=>finish(false)),
+        bindX98Backdrop(recoveryDialog,()=>recoveryDialog.close()),
+        bindX98Backdrop(diagnosticDialog,()=>diagnosticDialog.close())
+    ];
     let readingDiagnostics = false;
 
     function showRecovery() {
@@ -1223,6 +1228,7 @@ export function mountProfiles(host, target) {
     }).catch(error => status(error.message, true));
     return () => {
         stopped = true;
+        unbindBackdrops.forEach(unbind=>unbind());
         downloadedProfiles.dispose();
         destinations.dispose();
         finish(false);

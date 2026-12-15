@@ -834,6 +834,7 @@ function ProfileX98Reset(){
         }
         v.恢复出厂设置()
     };
+    h.useEffect(()=>bindX98Backdrop(ref.current,()=>ref.current.close()),[]);
     return d.jsxs(h.Fragment,{children:[
         d.jsx("button",{type:"button",className:"x98-reset",disabled:!v.getCurrentDevice()?.isOnline||v.宏编辑.isRecord!=="stop",onClick:open,children:title}),
         d.jsxs("dialog",{className:"x98-warning",ref,role:"alertdialog","aria-labelledby":"x98-reset-title","aria-describedby":"x98-reset-info",children:[
@@ -900,6 +901,35 @@ function X98Picker({items,current,title,caption,disabled,onSelect,manage,kind}){
                 d.jsx(X98Glyph,{path:"M3 6h6m4 0h8M3 18h10m4 0h4M9 3v6h4V3zM13 15v6h4v-6z"}),v.languageCode==="pt"?"Gerenciar perfis":"Manage profiles"]})
         ]}),document.body)
     ]})
+}
+
+function bindX98Backdrop(dialog,dismiss){
+    let pressedOutside=false;
+    const outside=event=>{
+        if(event.target!==dialog)return false;
+        const box=dialog.getBoundingClientRect();
+        return event.clientX<box.left||event.clientX>=box.right||event.clientY<box.top||event.clientY>=box.bottom;
+    };
+    const start=event=>{pressedOutside=event.isPrimary&&event.button===0&&outside(event)};
+    const reset=()=>{pressedOutside=false};
+    const click=event=>{
+        const dismissOnClick=dialog.open&&pressedOutside&&outside(event);
+        reset();
+        if(dismissOnClick){
+            event.preventDefault();
+            dismiss();
+        }
+    };
+    dialog.addEventListener("pointerdown",start);
+    dialog.addEventListener("pointercancel",reset);
+    dialog.addEventListener("close",reset);
+    dialog.addEventListener("click",click);
+    return()=>{
+        dialog.removeEventListener("pointerdown",start);
+        dialog.removeEventListener("pointercancel",reset);
+        dialog.removeEventListener("close",reset);
+        dialog.removeEventListener("click",click);
+    };
 }
 function ProfileX98Current(){
     const [,refresh]=h.useReducer(n=>n+1,0);
@@ -1442,6 +1472,7 @@ function ProfileX98SaveEffect({type,labels,onSave,onClose}){
     const title=type==="staticLightEffect"?labels.保存静态灯效:labels.保存动态灯效;
     const titleId=h.useId();
     const fieldId=h.useId();
+    h.useEffect(()=>bindX98Backdrop(dialog.current,onClose),[onClose]);
     h.useEffect(()=>{
         const modal=dialog.current;
         modal.showModal();
@@ -1982,7 +2013,7 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
+export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
 export{
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization
