@@ -1,6 +1,9 @@
 # Histórico de mudanças / Changelog
 
-## Revisão da branch principal / Main branch update
+## v1.1.0
+
+- PT-BR — Instalador gráfico para Windows com opções para instalar, atualizar e restaurar o driver original. Download direto em Releases.
+- EN — Graphical Windows installer with install, update, and restore options. Direct download from Releases.
 
 - PT-BR — Curso das teclas usa o mesmo tamanho de teclado de Mapeamento. Os controles se ajustam à altura disponível para evitar rolagem interna.
 - EN — Key Travel uses the same keyboard preview size as Mapping. The controls adapt to the available height to avoid an inner scrollbar.

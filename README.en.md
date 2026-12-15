@@ -4,26 +4,17 @@
 
 Independent modification for Attack Shark Driver v4 **3.1.12** on Windows, tested on the X98 HE with internal device ID **2964**. This project contains the patch installer, JavaScript, and CSS. Install the official driver separately.
 
-## Download and install the current build
+## Download the Windows installer
 
-[**Download the current build (.zip)**](https://github.com/vieir4k/x98-he-profiles/archive/refs/heads/main.zip)
+[![Download Windows installer](https://img.shields.io/badge/Download_installer-Windows-ffd336?style=for-the-badge)](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe)
 
-You can also choose **Code → Download ZIP** on the **main** branch.
+[**Download X98-HE-Profiles-Setup.exe**](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe) · [Latest release and SHA-256](https://github.com/vieir4k/x98-he-profiles/releases/latest)
 
-> [!IMPORTANT]
-> The published package under **Releases** is the older **v1.0.0** build. The link above downloads the current **main** branch with the latest improvements.
+1. Install the official **Attack Shark Driver v4 3.1.12** for Windows and check that it works with your **X98 HE (ID 2964)**. See the [Attack Shark downloads page](https://attackshark.com/pages/driver-download).
+2. Quit the driver, including from the Windows notification area. On **Releases**, choose **Assets → X98-HE-Profiles-Setup.exe**.
+3. Run the `.exe`, choose **Instalar ou atualizar** (Install or update), and reopen the driver when setup finishes.
 
-1. Make sure the official **Attack Shark Driver v4 3.1.12** for Windows is installed and works with your **X98 HE (ID 2964)**. Quit the driver, including from the Windows notification area.
-2. Extract the ZIP. Open PowerShell in the extracted folder containing `Instalar-Perfis.ps1`.
-3. Run the command below and reopen the driver once setup finishes.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar-Perfis.ps1
-```
-
-To restore the original driver, quit the app and run the same command with `-Remover`.
-
-The installer checks the original file hashes, saves copies for rollback, and rejects unsupported builds. Use `-AppRoot` to specify another `resources\app` directory. An official update can overwrite the patch. Use the [Attack Shark downloads page](https://attackshark.com/pages/driver-download) to look for the original driver and check the model and version before installing.
+To remove the patch, quit the driver, open the same `.exe`, and choose **Restaurar driver original** (Restore original driver). Setup checks the original file hashes and keeps copies for rollback. An official update can overwrite the patch. The executable is unsigned.
 
 ![Magnetic switch settings and Rapid Trigger controls](docs/images/switches.png)
 
@@ -70,6 +61,8 @@ Under **Paint by game**, choose CS2, LoL, Valorant, Rainbow Six Siege, Apex Lege
 ## Development
 
 `Instalar-Perfis.ps1` patches an existing driver installation. `perfis.mjs` implements the panel and backup formats. `interface.css` contains the styles. Run `node --check perfis.mjs` and validate installation and rollback on a copy of the original files before testing hardware.
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\setup\Build-Setup.ps1` from the repository root to build the `.exe` under `dist`. The setup source and embedded file list are under `setup/`. To use the script directly, run `Instalar-Perfis.ps1` with `-AppRoot` for a custom path or `-Remover` to restore the original files.
 
 This independent project distributes patch files and documentation. Obtain the official driver, firmware, and vendor assets separately, and keep personal profile exports outside the repository.
 
