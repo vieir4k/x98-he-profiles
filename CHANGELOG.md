@@ -2,10 +2,19 @@
 
 ## Revisão da branch principal / Main branch update
 
+- PT-BR — Diálogo de efeitos com contraste reforçado, seleção inicial do nome, validação de nomes vazios e ação Salvar. Cartão USB compacto com modelo, conexão e crédito em uma linha própria. O seletor de perfil fica à direita, junto à IA.
+- EN — Higher-contrast effect dialog with the default name selected, blank-name validation and a Save action. Compact USB device card with model, connection and a dedicated credit line. The profile selector sits next to the AI button.
+
 - PT-BR — Switches magnéticos reaproveita o diagrama das 102 teclas e atualiza os valores sem recriar o SVG. A posição das setas é consistente entre telas. Os valores de curso e as legendas do teclado numérico cabem nos limites das teclas.
 - EN — Magnetic Switches reuses the 102-key diagram and updates values in place. Arrow keys align consistently across screens. Travel values and numpad legends stay inside the keycaps.
 - PT-BR — O editor RGB apresenta o teclado e as ferramentas de cor juntos. A caneta começa no amarelo do tema e as ações de camada ficam em Memória de iluminação. O cartão do teclado dá destaque ao modelo e à conexão. A IA ficou na barra superior.
 - EN — The RGB editor keeps the keyboard and color tools together. The brush starts with the theme yellow and layer actions sit in Lighting memory. The device card highlights the model and connection. The assistant is in the top bar.
+
+- PT-BR — Abas de iluminação acompanham a troca de idioma, botões longos quebram linha dentro do painel e o diálogo acompanha o sentido de leitura em árabe e persa.
+- EN — Lighting tabs update when the language changes, long action labels wrap inside their panel, and the dialog uses right-to-left layout in Arabic and Persian.
+
+- PT-BR — Seis atalhos de pintura RGB para jogos, com os grupos de teclas disponíveis em um menu compacto.
+- EN — Six game RGB paint shortcuts, with generic key groups available in a compact disclosure.
 
 ### Revisões anteriores / Previous updates
 

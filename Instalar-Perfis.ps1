@@ -121,7 +121,7 @@ $keyboardView = Replace-Once $keyboardView 'querySelector("path"),y??"none")' 'q
 $keyboardView = $keyboardView.Replace('#74EBD5', '#ffd634')
 $lightingSource = if (Test-Path -LiteralPath $originalLighting) { $originalLighting } else { $lightingPath }
 Assert-Hash $lightingSource $lightingHash
-$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
+$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
 $lightingView = Replace-Once $lightingView 'children:l})]})}),e.jsx(s,{w:70}),e.jsxs(s,{type:"左右",w:"full",h:"full",style:{padding:"20px",overflow:"auto"},children:[e.jsxs(s,{type:"上下",w:"full",h:"full",style:{flex:2}' 'children:l})]})}),e.jsxs(s,{className:"x98-light-controls",type:"左右",w:"full",h:"full",children:[e.jsxs(s,{className:"x98-light-effects",type:"上下",w:"full",h:"full",style:{flex:2}'
 $lightingView = Replace-Once $lightingView 'borderRight:"1px solid rgba(0,0,0,0.4)",overflow:"auto"},children:[e.jsx(Z,{children:j.map((x,P)' 'overflow:"auto"},children:[e.jsx("div",{className:"x98-light-effect-list",children:j.map((x,P)'
 $lightingView = Replace-Once $lightingView 'j.map((x,P)=>e.jsx(ee,{disabled:a,text:o[x],isCurrent:D===x,onClick:' 'j.map(x=>e.jsx(ProfileX98EffectButton,{disabled:a,text:o[x],isCurrent:D===x,onClick:'
@@ -130,14 +130,17 @@ $lightingView = Replace-Once $lightingView 'children:e.jsx(k,{type:"小标题",t
 $lightingView = Replace-Once $lightingView 'e.jsx(k,{type:"小标题",text:o.灯光编辑})}),e.jsxs(s,{type:"上下",w:"full",h:"full",style:{gap:"10px",padding:"10px 20px",overflow:"auto"}' 'e.jsx("h2",{className:"x98-light-section-title",children:h.languageCode==="pt"?"Ajustes do efeito":o.灯光编辑})}),e.jsxs(s,{className:"x98-light-parameters",type:"上下",w:"full",h:"full",style:{gap:"10px",overflow:"auto"}'
 $lightingView = Replace-Once $lightingView 'children:f}),t.supportDynamicLightEffects&&e.jsxs(s,{divRef:u' 'children:f}),Number(h.getCurrentDevice()?.deviceType?.id)===2964&&e.jsx(ProfileX98LightTargets,{}),t.supportDynamicLightEffects&&e.jsxs(s,{divRef:u'
 $lightingView = Replace-Once $lightingView 'const a=()=>{switch(h.current灯光设置页SubpageIndex){case w.灯光:return e.jsx(Q,{})' 'const[chosenTab,chooseTab]=i.useState(null),activeTab=chosenTab??h.current灯光设置页SubpageIndex;const a=()=>{switch(activeTab){case w.灯光:return e.jsx(Q,{})'
-$lightingView = Replace-Once $lightingView 'return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光},[]),e.jsx(e.Fragment,{children:e.jsx(xe,{tabs:n,currentTab:h.current灯光设置页SubpageIndex,onTabChange:d,children:a()})})' 'const isX98=Number(h.getCurrentDevice()?.deviceType?.id)===2964;return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光;t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},[]),e.jsxs("section",{className:"x98-light-page",children:[e.jsx(ProfileX98LightHeader,{}),e.jsx(isX98?ProfileX98LightingTabs:xe,{tabs:n.map(tab=>h.languageCode==="pt"?{...tab,title:tab.key===w.灯光?"Efeitos":tab.key===w.灯光编辑?"Editar RGB":tab.title}:tab),currentTab:activeTab,onTabChange:key=>{if(key===activeTab)return;d(key);chooseTab(key);t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},children:a()})]})'
+$lightingView = Replace-Once $lightingView 'return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光},[]),e.jsx(e.Fragment,{children:e.jsx(xe,{tabs:n,currentTab:h.current灯光设置页SubpageIndex,onTabChange:d,children:a()})})' 'const isX98=Number(h.getCurrentDevice()?.deviceType?.id)===2964;return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光;t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},[]),e.jsxs("section",{className:"x98-light-page",children:[e.jsx(ProfileX98LightHeader,{title:o.灯光}),e.jsx(isX98?ProfileX98LightingTabs:xe,{tabs:n.map(tab=>h.languageCode==="pt"?{...tab,title:tab.key===w.灯光?"Efeitos":tab.key===w.灯光编辑?"Editar RGB":tab.title}:tab),currentTab:activeTab,onTabChange:key=>{if(key===activeTab)return;d(key);chooseTab(key);t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},children:a()})]})'
 $lightingView = Replace-Once $lightingView 'style:{padding:"0 20px",backgroundColor:"#FFFFFF",gap:"10px",borderRadius:"0 0 12px 12px",justifyContent:"space-around"},children:[e.jsxs(s,{type:"上下",h:"full",style:{gap:"10px"},children:[e.jsx(s,{type:"左右___主轴居中",h:400,style:{borderRadius:"12px"},children:f})' 'className:"x98-rgb-editor",children:[e.jsxs(s,{className:"x98-rgb-workbench",type:"上下",children:[e.jsx(s,{className:"x98-rgb-board",type:"左右___主轴居中",children:f})'
-$lightingView = Replace-Once $lightingView 'e.jsx(Ce,{divRef:L})]}),e.jsxs(s,{type:"上下",h:"full",style:{alignItems:"center"},children:[e.jsx(oe,{hideShadow:!0,text:n.写入设备,isCurrent:!0,onClick:()=>{}}),e.jsx(s,{type:"上下",w:"full",h:608,style:{backgroundColor:"#F9F9F9",borderRadius:"12px",padding:"20px"},children:e.jsx(we,{})})]})' 'e.jsx(Ce,{divRef:L})]}),e.jsxs("aside",{className:"x98-rgb-device",children:[e.jsx("h2",{children:h.languageCode==="pt"?"Memória de iluminação":"Lighting memory"}),e.jsx("p",{children:h.languageCode==="pt"?"Grave a prévia em uma camada ou leia uma camada do teclado.":"Write the preview to a layer or read a layer from the keyboard."}),e.jsx(we,{})]})'
+$lightingView = Replace-Once $lightingView 'e.jsx(Ce,{divRef:L})]}),e.jsxs(s,{type:"上下",h:"full",style:{alignItems:"center"},children:[e.jsx(oe,{hideShadow:!0,text:n.写入设备,isCurrent:!0,onClick:()=>{}}),e.jsx(s,{type:"上下",w:"full",h:608,style:{backgroundColor:"#F9F9F9",borderRadius:"12px",padding:"20px"},children:e.jsx(we,{})})]})' 'e.jsx(Ce,{divRef:L})]}),e.jsxs("aside",{className:"x98-rgb-device",children:[e.jsx("h2",{children:x98LightingText(h.languageCode).memory}),e.jsx("p",{children:x98LightingText(h.languageCode).layerHelp}),e.jsx(we,{})]})'
 $lightingView = Replace-Once $lightingView 'e.jsx(s,{divRef:o.divRef,type:"上下",w:"full",h:"full",style:{gap:"10px"},children:e.jsxs(s,{type:"左右___主轴居中",w:"95%",style:{backgroundColor:"#F9F9F9",borderRadius:"12px",gap:"10px",padding:"1vh 2vw 1.5vh 2vw",flexWrap:"wrap"}' 'e.jsx(s,{divRef:o.divRef,className:"x98-rgb-palette",type:"上下",w:"full",children:e.jsxs(s,{className:"x98-rgb-colors",type:"左右___主轴居中"'
 $lightingView = Replace-Once $lightingView 'w:"full",h:"full",style:{gap:"25px",position:"relative"},children:[t.supportDynamicLightEffects' 'className:"x98-rgb-device-actions",w:"full",style:{position:"relative"},children:[t.supportDynamicLightEffects'
 $lightingView = Replace-Once $lightingView 'e.jsx(U,{style:{width:"100%",padding:"10px"},text:S.写入自定义层,' 'e.jsx(ProfileX98Action,{variant:"default",children:S.写入自定义层,'
 $lightingView = Replace-Once $lightingView 'e.jsx(U,{style:{width:"100%",padding:"10px"},text:S.读取自定义层,' 'e.jsx(ProfileX98Action,{children:S.读取自定义层,'
 $lightingView = Replace-Once $lightingView 'e.jsx(U,{text:S.保存静态灯效,style:{width:"100%",padding:"10px"},' 'e.jsx(ProfileX98Action,{children:S.保存静态灯效,'
+$lightingView = Replace-Once $lightingView 'b&&e.jsx(de,{type:x,visible:b,onClose:()=>E(!1)' 'b&&e.jsx(Number(h.getCurrentDevice()?.deviceType?.id)===2964?ProfileX98SaveEffect:de,{type:x,visible:b,labels:S,onClose:()=>E(!1)'
+# The translation dictionary can arrive after the selected language changes.
+$lightingView = Replace-Once $lightingView '},[h.getCurrentDevice().deviceType.id,h.languageCode,h.isUseIotSDK]),d=l=>' '},[h.getCurrentDevice().deviceType.id,h.isUseIotSDK,o.灯光,o.灯光编辑,o.灯带,o.我的作品]),d=l=>'
 $lightingView = $lightingView.Replace('#007AFF', '#725300').Replace('#5DD4C1', '#e9b915')
 $communitySource = if (Test-Path -LiteralPath $originalCommunity) { $originalCommunity } else { $communityPath }
 Assert-Hash $communitySource $communityHash
@@ -303,15 +306,18 @@ $index = Replace-Once $index '<title>GearHub</title>' '<title>GearHub</title><li
 $bundle = Replace-Once $bundle 'r=new ZC(n.cloneNode,n.componentInfo,e),t_.set(e,r),cv.add(r)' 'r=new ZC(n.cloneNode,n.componentInfo,e),r.x98GeometryKey=t,t_.set(e,r),cv.add(r)'
 $bundle = Replace-Once $bundle "font-family: 'var(--font-family-regular)', sans-serif;" 'font-family: var(--font-family-regular), sans-serif;'
 $bundle = Replace-Once $bundle 'w:"265px",h:"100%",style:{backgroundColor:"#3E3E34"' 'className:"attackshark-sidebar",w:"265px",h:"100%",style:{backgroundColor:"#202a34"'
-$bundle = Replace-Once $bundle 'w:225,style:{backgroundColor:"#464646"' 'className:"attackshark-device-card",w:225,style:{backgroundColor:"#2d3945"'
+$bundle = Replace-Once $bundle 'w:225,style:{backgroundColor:"#464646"' 'className:isX98ProfileDevice()&&ie.length===1&&v.getCurrentDevice().deviceType.connect==="usb"?"attackshark-device-card x98-device-single":"attackshark-device-card",w:225,style:{backgroundColor:"#2d3945"'
 $bundle = Replace-Once $bundle 'padding:"15px",borderRadius:"12px",margin:"0 17px 25px 23px",minHeight:"206px",flex:"1 1 206px"' 'padding:"14px",borderRadius:"12px",margin:"0 17px 25px 23px",minHeight:"0",flex:"0 0 auto"'
 $bundle = Replace-Once $bundle 'd.jsx(_O,{children:d.jsx(te,{type:"设备型号",text:v.getCurrentDevice().deviceType.displayName??""})})' 'd.jsx(ProfileX98Device,{device:v.getCurrentDevice()})'
 # Use the theme accent as the initial paint color in both editor states.
 $bundle = Replace-Once $bundle 'totalFrame:[],penColor:7439601,' 'totalFrame:[],penColor:0xffd634,'
 $bundle = Replace-Once $bundle '_penColor:7439601,get penColor()' '_penColor:0xffd634,get penColor()'
 
+$bundle = Replace-Once $bundle 'd.jsx(R,{type:"左右",w:188,style:{flexWrap:"wrap",justifyContent:"flex-start",gap:"22px"},children:ie.map' 'd.jsx(R,{className:"x98-device-list",type:"左右",w:188,style:{flexWrap:"wrap",justifyContent:"flex-start",gap:"22px"},children:ie.map'
 $bundle = Replace-Once $bundle 'return d.jsx(R,{type:"左右",children:d.jsx(h.Suspense,{fallback:d.jsx(Zt,{}),children:d.jsx(vJ,{type:Ge,status:et?"on":"off",deviceName:ye??""' 'return d.jsxs(R,{type:"左右",className:et&&Number(Se)===2964?"attackshark-device-credit-row":undefined,children:[d.jsx(h.Suspense,{fallback:d.jsx(Zt,{}),children:d.jsx(vJ,{type:Ge,status:et?"on":"off",deviceName:ye??""'
 $bundle = Replace-Once $bundle 'style:{margin:0}})})},Se+"_"+_e.toString())' 'style:{margin:0}})}),et&&Number(Se)===2964&&d.jsx(ProfileX98Credit,{})]},Se+"_"+_e.toString())'
+$bundle = Replace-Once $bundle 'children:[d.jsx(h.Suspense,{fallback:d.jsx(Zt,{}),children:d.jsx(vJ,{type:Ge,status:et?"on":"off",deviceName:ye??"",onClick:()=>{' 'children:[d.jsx(et&&Number(Se)===2964&&ie.length===1&&H==="usb"?ProfileX98SingleDeviceButton:ProfileX98DeviceSwitch,{type:Ge,online:et,deviceName:ye??"",onClick:()=>{'
+$bundle = Replace-Once $bundle 'style:{margin:0}})}),et&&Number(Se)===2964&&d.jsx(ProfileX98Credit,{})' 'style:{margin:0}}),et&&Number(Se)===2964&&d.jsx(ProfileX98Credit,{})'
 $bundle = Replace-Once $bundle 'v.getCurrentDevice().deviceType.connect!=="usb"&&d.jsxs(R,{type:"左右",w:188' 'v.getCurrentDevice().deviceType.connect&&v.getCurrentDevice().deviceType.connect!=="usb"&&d.jsxs(R,{type:"左右",w:188'
 $bundle = Replace-Once $bundle 'style:{flex:"1 1 0%",position:"relative",zIndex:b.isHighlightKeyboard?2:1' 'className:"attackshark-keyboard-deck",style:{flex:"1 1 0%",position:"relative",zIndex:b.isHighlightKeyboard?2:1'
 $bundle = Replace-Once $bundle 'K=w=>{k[w]?.disabled||(o(!0),n(w>b.current键盘设置页SubpageIndex?"right":"left"),i(b.current键盘设置页SubpageIndex),b.current键盘设置页SubpageIndex=w,b.current磁轴设置SubpageIndex=0,setTimeout(()=>{o(!1)},300)),b.reset_键盘状态_UI层()}' 'K=w=>{if(k[w]?.disabled||w===b.current键盘设置页SubpageIndex)return;b.current键盘设置页SubpageIndex=w,b.current磁轴设置SubpageIndex=0,b.reset_键盘状态_UI层()}'
@@ -355,7 +361,7 @@ h.useEffect(()=>subscribeX98Ui(Math.min(n,maxRate),()=>t(value=>(value+1)%1e5)),
 $bundle = Replace-Once $bundle 'onRefresh:({ui:_,initialFontSize:y})=>{if(!(!_||typeof _.hideAll!="function"))try{_.hideAll();' 'onRefresh:({ui:_,initialFontSize:y})=>{if(!(!_||typeof _.hideAll!="function"))try{const signature=JSON.stringify([r,a,o,t.text,t.w,t.h,window.innerWidth,t.style,t.customizedTextColor,t.customizedHoverTextColor,t.customizedCurrentTextColor,t.customizedBackgroundColor,t.customizedCurrentBackgroundColor,t.customizedHoverBackgroundColor]);if(l.current?.lastRefresh===signature)return;_.hideAll();'
 $bundle = Replace-Once $bundle 'g.id.title.style.fontSize=`${k*p}px`,w++;w>=K}}catch{}}}' 'g.id.title.style.fontSize=`${k*p}px`,w++;w>=K}if(l.current)l.current.lastRefresh=signature}catch{}}}'
 $bundle = Replace-Once $bundle 'it=e=>{let t={};return new Set([]).has(e.text)' 'it=e=>{let t={backgroundColor:"var(--x98-yellow)",textColor:"var(--x98-ink)",currentBackgroundColor:"var(--x98-yellow-hover)",currentTextColor:"var(--x98-ink)",hoverBackgroundColor:"var(--x98-yellow-hover)",hoverTextColor:"var(--x98-ink)"};return new Set([]).has(e.text)'
-$bundle = Replace-Once $bundle 'd.jsx(R,{type:"左右",style:{padding:"0 20px"},children:d.jsx(te,{type:"正文内容",text:v.currentUser?.name??""})})' 'd.jsx(ProfileX98AccountLink,{pages:A}),isX98ProfileDevice()&&v.宏编辑.isRecord==="stop"&&!un.isMousePage&&!un.isDanglePage&&!v.isNoAIAssistant()&&d.jsx(ProfileX98Assistant,{})'
+$bundle = Replace-Once $bundle 'd.jsx(R,{type:"左右",style:{padding:"0 20px"},children:d.jsx(te,{type:"正文内容",text:v.currentUser?.name??""})})' 'd.jsx(ProfileX98AccountLink,{pages:A})'
 $bundle = Replace-Once $bundle 'case"pt":return"Português"' 'case"pt":return"Português (Brasil)"'
 $bundle = Replace-Once $bundle 'd.jsx(dO,{text:ti(v.languageCode),isCurrent:i' 'd.jsx(dO,{text:v.languageCode==="pt"?"Português":ti(v.languageCode),isCurrent:i'
 $bundle = Replace-Once $bundle 'p&&v)try{const k=localStorage.getItem("currentLanguage")' 'p&&v)try{addProfileX98Locale();const k=localStorage.getItem("currentLanguage")'
@@ -408,7 +414,7 @@ $bundle = Replace-Once $bundle 'd1=new WeakMap,cv=new Set;class ZC' 'd1=new Weak
 $bundle = Replace-Once $bundle 'const l=o.children[0]?.cloneNode(!0);if(o.innerHTML="",!l)return null;if(l instanceof SVGElement){const s=new Map;' 'const l=o.firstElementChild;if(!l)return null;l.remove();if(l instanceof SVGElement&&n.includes("url(#__id__")){const s=new Map;'
 $bundle = Replace-Once $bundle 'w:"full",h:"100dvh",style:{backgroundColor:"#F9F9F9",flex:"1 1 0%",minWidth:"1015px"' 'className:isX98ProfileDevice()?"x98-shell":undefined,w:"full",h:"100dvh",style:{backgroundColor:"#F9F9F9",flex:"1 1 0%",minWidth:"1015px"'
 $bundle = Replace-Once $bundle 'd.jsx(R,{type:"左右",w:"full",h:un.isMousePage?"85%":"full",style:{flex:"1 1 auto"},children:M()})' 'd.jsx(R,{className:"x98-stage",type:"左右",w:"full",h:un.isMousePage?"85%":"full",style:{flex:"1 1 auto"},children:M()})'
-$bundle = Replace-Once $bundle 'd.jsx(R,{className:"electron__drag",type:"左右",w:"full",h:"full"})' 'd.jsx(R,{className:"electron__drag",type:"左右",w:"full",h:"full"}),isX98ProfileDevice()&&d.jsx(ProfileX98Current,{})'
+$bundle = Replace-Once $bundle 'children:e("注册")})]}),Ct&&d.jsx(R,{w:"full",h:"full",type:"左右",style:{paddingRight:"20px"}' 'children:e("注册")})]}),isX98ProfileDevice()&&d.jsxs("div",{className:"x98-header-tools",children:[d.jsx(ProfileX98Current,{}),v.宏编辑.isRecord==="stop"&&!un.isMousePage&&!un.isDanglePage&&!v.isNoAIAssistant()&&d.jsx(ProfileX98Assistant,{})]}),Ct&&d.jsx(R,{w:"full",h:"full",type:"左右",style:{paddingRight:"20px"}'
 $bundle = Replace-Once $bundle 'zn.operateElectron("hide")},style:{background:"none"' 'zn.operateElectron("hide")},"aria-label":v.languageCode==="pt"?"Minimizar":"Minimize",style:{background:"none"'
 $bundle = Replace-Once $bundle 'zn.operateElectron(G?"unmaximize":"maximize")}catch{}},style:{background:"none"' 'zn.operateElectron(G?"unmaximize":"maximize")}catch{}},"aria-label":v.languageCode==="pt"?"Maximizar ou restaurar":"Maximize or restore",style:{background:"none"'
 $bundle = Replace-Once $bundle 'zn.operateElectron("exit")},style:{background:"none"' 'zn.operateElectron("exit")},"aria-label":v.languageCode==="pt"?"Fechar":"Close",style:{background:"none"'
@@ -804,7 +810,7 @@ function X98Picker({items,current,title,caption,disabled,onSelect,manage,kind}){
         const box=anchor.getBoundingClientRect();
         const width=Math.min(innerWidth-24,Math.max(box.width,kind==="profile"?320:245));
         const top=box.bottom+6,flip=innerHeight-top<218&&box.top>innerHeight-top;
-        Object.assign(node.style,{width:width+"px",left:Math.max(12,Math.min(innerWidth-width-12,box.left+(kind==="profile"?(box.width-width)/2:0)))+"px",maxHeight:Math.min(kind==="language"?510:390,(flip?box.top:innerHeight-top)-14)+"px",...(flip?{bottom:(innerHeight-box.top+6)+"px"}:{top:top+"px"})});
+        Object.assign(node.style,{width:width+"px",left:Math.max(12,Math.min(innerWidth-width-12,kind==="profile"?box.right-width:box.left))+"px",maxHeight:Math.min(kind==="language"?510:390,(flip?box.top:innerHeight-top)-14)+"px",...(flip?{bottom:(innerHeight-box.top+6)+"px"}:{top:top+"px"})});
         const start=node.querySelector('[aria-checked="true"]')||node.querySelector('button');
         start?.focus({preventScroll:true});start?.scrollIntoView({block:"center"});
         const outside=event=>{if(!node.contains(event.target)&&!anchor.contains(event.target))setOpen(false)};
@@ -1192,6 +1198,14 @@ function ProfileX98Device({device}){
 function isX98ProfileDevice(){
     return Number(v.getCurrentDevice()?.deviceType?.id)===2964;
 }
+function ProfileX98DeviceSwitch({type,online,deviceName,onClick,style}){
+    return d.jsx(h.Suspense,{fallback:d.jsx(Zt,{}),children:d.jsx(vJ,{type,status:online?"on":"off",deviceName,onClick,style})});
+}
+function ProfileX98SingleDeviceButton({onClick}){
+    const label=v.languageCode==="pt"?"Selecionar Attack Shark X98 HE":"Select Attack Shark X98 HE";
+    return d.jsx("button",{type:"button",className:"x98-device-button",onClick,"aria-label":label,"data-x98-tip":label,
+        children:d.jsx(X98Glyph,{path:x98NavPaths["键盘设置"],size:22})});
+}
 function ProfileX98Credit(){
     const url="https://www.kevenvieira.me/";
     return d.jsxs("div",{className:"attackshark-device-credit",children:[
@@ -1207,6 +1221,63 @@ function ProfileX98Credit(){
 }
 function ProfileX98Action({variant="outline",size="default",...props}){
     return d.jsx("button",{"data-slot":"button","data-variant":variant,"data-size":size,type:"button",...props});
+}
+const x98LightingCopies={
+    pt:{memory:"Memória de iluminação",layerHelp:"Grave a prévia em uma camada ou leia uma camada do teclado.",saveHelp:"O efeito ficará disponível em Meus trabalhos.",close:"Fechar"},
+    en:{memory:"Lighting memory",layerHelp:"Write the preview to a layer or read a layer from the keyboard.",saveHelp:"The effect will be available in My Works.",close:"Close"},
+    cn:{memory:"灯光存储",layerHelp:"将预览写入一层，或从键盘读取一层。",saveHelp:"灯效将保存在「我的作品」中。",close:"关闭"},
+    tw:{memory:"燈光儲存",layerHelp:"將預覽寫入一層，或從鍵盤讀取一層。",saveHelp:"燈效將儲存在「我的作品」中。",close:"關閉"},
+    kr:{memory:"조명 메모리",layerHelp:"미리보기를 레이어에 저장하거나 키보드에서 레이어를 읽으세요.",saveHelp:"효과는 내 작품에서 확인할 수 있습니다.",close:"닫기"},
+    ru:{memory:"Память подсветки",layerHelp:"Запишите предпросмотр в слой или загрузите слой с клавиатуры.",saveHelp:"Эффект появится в разделе «Мои работы».",close:"Закрыть"},
+    jp:{memory:"ライティングメモリ",layerHelp:"プレビューをレイヤーに書き込むか、キーボードからレイヤーを読み込みます。",saveHelp:"エフェクトは「マイ作品」に保存されます。",close:"閉じる"},
+    vn:{memory:"Bộ nhớ đèn",layerHelp:"Ghi bản xem trước vào một lớp hoặc đọc một lớp từ bàn phím.",saveHelp:"Hiệu ứng sẽ có trong Tác phẩm của tôi.",close:"Đóng"},
+    ua:{memory:"Пам’ять підсвічування",layerHelp:"Запишіть попередній перегляд у шар або зчитайте шар із клавіатури.",saveHelp:"Ефект з’явиться в розділі «Мої роботи».",close:"Закрити"},
+    fa:{memory:"حافظهٔ نورپردازی",layerHelp:"پیش‌نمایش را در یک لایه ذخیره کنید یا لایه‌ای را از صفحه‌کلید بخوانید.",saveHelp:"جلوه در بخش «آثار من» در دسترس خواهد بود.",close:"بستن"},
+    ar:{memory:"ذاكرة الإضاءة",layerHelp:"احفظ المعاينة في طبقة أو اقرأ طبقة من لوحة المفاتيح.",saveHelp:"سيظهر التأثير في قسم «أعمالي».",close:"إغلاق"}
+};
+function x98LightingText(code){
+    return x98LightingCopies[code]??x98LightingCopies.en;
+}
+function ProfileX98SaveEffect({type,labels,onSave,onClose}){
+    const dialog=h.useRef(null);
+    const field=h.useRef(null);
+    const [name,setName]=h.useState(labels.新的灯效);
+    const pt=v.languageCode==="pt";
+    const copy=x98LightingText(v.languageCode);
+    const direction=["ar","fa"].includes(v.languageCode)?"rtl":"ltr";
+    const title=type==="staticLightEffect"?labels.保存静态灯效:labels.保存动态灯效;
+    const titleId=h.useId();
+    const fieldId=h.useId();
+    h.useEffect(()=>{
+        const modal=dialog.current;
+        modal.showModal();
+        field.current.focus();
+        field.current.select();
+        return()=>{if(modal.open)modal.close()};
+    },[]);
+    const submit=event=>{
+        event.preventDefault();
+        const value=name.trim();
+        if(value)void onSave(value);
+    };
+    return d.jsx("dialog",{
+        ref:dialog,className:"x98-effect-dialog",dir:direction,"aria-labelledby":titleId,
+        onCancel:event=>{event.preventDefault();onClose()},
+        children:d.jsxs("form",{onSubmit:submit,children:[
+            d.jsxs("header",{children:[
+                d.jsx("h2",{id:titleId,children:title}),
+                d.jsx("button",{type:"button",className:"x98-effect-close","aria-label":copy.close,onClick:onClose,
+                    children:d.jsx(X98Glyph,{path:"m6 6 12 12M18 6 6 18"})})
+            ]}),
+            d.jsx("p",{children:copy.saveHelp}),
+            d.jsx("label",{htmlFor:fieldId,children:labels.灯效名称}),
+            d.jsx("input",{id:fieldId,ref:field,dir:"auto",value:name,onChange:event=>setName(event.target.value),required:true,autoComplete:"off"}),
+            d.jsxs("footer",{children:[
+                d.jsx(ProfileX98Action,{onClick:onClose,children:labels.取消}),
+                d.jsx(ProfileX98Action,{type:"submit",variant:"default",disabled:!name.trim(),children:pt?"Salvar":labels.确定})
+            ]})
+        ]})
+    });
 }
 function ProfileX98EffectButton({text,isCurrent,disabled,onClick}){
     return d.jsx(ProfileX98Action,{variant:isCurrent?"default":"secondary",size:"effect","aria-pressed":isCurrent,disabled,onClick,children:text});
@@ -1229,11 +1300,11 @@ function ProfileX98LightingTabs({tabs,currentTab,onTabChange,children}){
         d.jsx("section",{role:"tabpanel",id:`${id}-panel`,"aria-labelledby":`${id}-${currentTab}`,"data-slot":"tabs-content",tabIndex:0,children}),currentTab===tabs[0]?.key&&d.jsx(ProfileX98Tools,{})
     ]});
 }
-function ProfileX98LightHeader(){
+function ProfileX98LightHeader({title}){
     if(!isX98ProfileDevice())return null;
     const pt=v.languageCode==="pt";
     return d.jsxs("header",{className:"x98-light-header",children:[
-        d.jsx("h1",{children:pt?"Iluminação":"Lighting"})
+        d.jsx("h1",{children:pt?"Iluminação":title||"Lighting"})
     ]});
 }
 const x98LightGroups={
@@ -1242,37 +1313,84 @@ const x98LightGroups={
     numbers:Array.from({length:10},(_,index)=>"Digit"+index),
     functions:Array.from({length:12},(_,index)=>"F"+(index+1))
 };
+const x98ShooterKeys=["KeyW","KeyA","KeyS","KeyD","ShiftLeft","ControlLeft","Space","KeyR","Tab","Digit1","Digit2","Digit3","Digit4"];
+const x98GameLighting=[
+    {name:"CS2",keys:[...x98ShooterKeys,"Digit5","KeyB","KeyE","KeyF","KeyG","KeyQ"]},
+    {name:"LoL",keys:["KeyQ","KeyW","KeyE","KeyR","KeyD","KeyF","KeyB","KeyP","Space","Tab","Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7"]},
+    {name:"VALORANT",keys:[...x98ShooterKeys,"KeyB","KeyC","KeyE","KeyF","KeyG","KeyQ","KeyX"]},
+    {name:"Rainbow Six Siege",keys:[...x98ShooterKeys,"KeyC","KeyE","KeyF","KeyG","KeyQ","KeyV","KeyX","KeyZ"]},
+    {name:"Apex Legends",keys:[...x98ShooterKeys,"KeyC","KeyE","KeyG","KeyH","KeyM","KeyN","KeyQ","KeyV","KeyZ"]},
+    {name:"Dota 2",keys:["KeyQ","KeyW","KeyE","KeyR","KeyD","KeyF","KeyZ","KeyX","KeyC","KeyV","KeyB","KeyN","KeyT","Tab","Space","Digit1","Digit2","Digit3"]}
+];
+const x98LightingTargetLabels={
+    pt:["Pintar por jogo","Grupos","Setas","Números"],
+    en:["Paint by game","Key groups","Arrows","Numbers"],
+    cn:["按游戏上色","按键组","方向键","数字"],
+    tw:["按遊戲上色","按鍵組","方向鍵","數字"],
+    kr:["게임별 색칠","키 그룹","방향키","숫자"],
+    ru:["Окраска по игре","Группы клавиш","Стрелки","Цифры"],
+    jp:["ゲーム別に着色","キーグループ","矢印キー","数字"],
+    vn:["Tô màu theo trò chơi","Nhóm phím","Phím mũi tên","Số"],
+    ua:["Фарбування за грою","Групи клавіш","Стрілки","Цифри"],
+    fa:["رنگ‌آمیزی بر اساس بازی","گروه‌های کلید","فلش‌ها","اعداد"],
+    ar:["تلوين حسب اللعبة","مجموعات المفاتيح","الأسهم","الأرقام"]
+};
+async function paintX98LightKeys({codes,keys,editor,isCurrent}){
+    const selected=codes.filter(code=>keys[code]);
+    if(!selected.length)return false;
+    const color=editor.penColor;
+    await editor.addUndoList();
+    if(!isCurrent())return false;
+    if(!editor.totalFrames.length)await editor.addFrame();
+    if(!isCurrent())return false;
+    if(!editor.totalFrames[editor.currentIndex])throw new Error("RGB frame unavailable");
+    for(const code of selected)keys[code].keyColor=color;
+    await editor.syncKeyboardColorsToCurrentFrame();
+    return true;
+}
 function ProfileX98LightTargets(){
     ze(false,12);
     const [busy,setBusy]=h.useState(false),[status,setStatus]=h.useState("");
+    const [heading,groups,arrows,numbers]=x98LightingTargetLabels[v.languageCode]??x98LightingTargetLabels.en;
     const pt=v.languageCode==="pt";
     const editor=b.state_lightCustomizationPage;
     const device=v.getCurrentDevice();
     const ready=Boolean(device?.isOnline&&!device.其他设置?.省电模式是否开启&&
         !editor.isPlayingPreview&&Object.keys(b.keyboardState?.keys??{}).length);
-    async function paint(group){
+    async function paint(name,codes){
         if(busy||!ready)return;
         setBusy(true);
+        setStatus("");
         try{
             const keys=b.keyboardState.keys;
-            const selected=x98LightGroups[group].filter(code=>keys[code]);
-            if(!selected.length)return;
-            await editor.addUndoList();
-            if(!editor.totalFrames.length)await editor.addFrame();
-            if(v.getCurrentDevice()!==device||b.keyboardState.keys!==keys)return;
-            const frame=editor.totalFrames[editor.currentIndex];
-            if(!frame)throw new Error("RGB frame unavailable");
-            for(const code of selected)keys[code].keyColor=editor.penColor;
-            await editor.syncKeyboardColorsToCurrentFrame();
-            setStatus(pt?"Cor aplicada à prévia. Use o comando de gravação para salvar no teclado.":"Color applied to the preview. Use the write action to save it to the keyboard.");
+            const applied=await paintX98LightKeys({codes,keys,editor,isCurrent:()=>v.getCurrentDevice()===device&&b.keyboardState.keys===keys});
+            if(applied)setStatus(pt?"Prévia atualizada · "+name:"Preview updated · "+name);
         }catch{
             setStatus(pt?"Não foi possível pintar a seleção.":"Could not paint the selection.");
         }finally{setBusy(false)}
     }
+    const groupNames={WASD:"WASD",arrows,numbers,functions:"F1–F12"};
     return d.jsxs("div",{className:"x98-light-targets",children:[
-        d.jsx("span",{children:pt?"Pintar com a cor atual":"Paint with current color"}),
-        ...Object.keys(x98LightGroups).map(group=>d.jsx(ProfileX98Action,{size:"sm",disabled:busy||!ready,onClick:()=>void paint(group),
-            children:{WASD:"WASD",arrows:pt?"Setas":"Arrows",numbers:pt?"Números":"Numbers",functions:"F1–F12"}[group]},group)),
+        d.jsx("span",{className:"x98-light-target-label",children:heading}),
+        ...x98GameLighting.map(({name,keys})=>d.jsx(ProfileX98Action,{size:"sm",disabled:busy||!ready,"data-game-preset":name,
+            "data-x98-tip":pt?"Pinta as teclas de "+name+" com a cor atual.":"Paint "+name+" keys with the current color.",
+            onClick:()=>void paint(name,keys),children:name},name)),
+        d.jsxs("details",{className:"x98-light-groups",onKeyDown:event=>{
+            if(event.key!=="Escape"||!event.currentTarget.open)return;
+            event.preventDefault();
+            event.currentTarget.open=false;
+            event.currentTarget.querySelector("summary").focus();
+        },children:[
+            d.jsxs("summary",{children:[groups,d.jsx(X98Glyph,{size:14,path:"m6 9 6 6 6-6"})]}),
+            d.jsx("div",{className:"x98-light-group-options",children:Object.entries(x98LightGroups).map(([group,keys])=>d.jsx(ProfileX98Action,{
+                size:"sm",disabled:busy||!ready,onClick:event=>{
+                    const list=event.currentTarget.closest("details");
+                    list.open=false;
+                    list.querySelector("summary").focus();
+                    void paint(groupNames[group],keys);
+                },children:groupNames[group]
+            },group))})
+        ]}),
         d.jsx("p",{role:"status",children:status})
     ]});
 }
@@ -1656,7 +1774,7 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Restore,selectX98Slot,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,X98Picker};
+export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Restore,selectX98Slot,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
 export{
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization

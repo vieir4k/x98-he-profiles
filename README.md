@@ -12,7 +12,7 @@ As telas e instruções deste README correspondem à branch principal. O pacote 
 
 - **Teclado** reúne Mapeamento, Switches magnéticos, Teclas avançadas e Outros ajustes. A taxa de comunicação fica em Outros ajustes. As teclas Fn e a gravação de macros mantêm áreas próprias.
 - **Iluminação** reúne Efeitos, Editar RGB e Meus trabalhos. Selecione um efeito à esquerda. A prévia à direita usa as cores do teclado. Os botões abaixo abrem os ajustes de switches, teclas avançadas e macros.
-- O seletor no topo mostra o slot ativo e o nome do perfil. Clique nele para trocar de slot ou abrir **Gerenciar perfis**. Em **Perfis**, cada linha mostra a ação principal. O menu **⋯** reúne as demais ações do slot. **Pronto para gravar** indica que a cópia ainda precisa ser gravada.
+- O seletor à direita da barra superior, ao lado da IA, mostra o slot ativo e o nome do perfil. Clique nele para trocar de slot ou abrir **Gerenciar perfis**. Em **Perfis**, cada linha mostra a ação principal. O menu **⋯** reúne as demais ações do slot. **Pronto para gravar** indica que a cópia ainda precisa ser gravada.
 - **Configurações** reúne versões, atualizações, inicialização e restauração de fábrica. Restaurar pede confirmação. **Conta** reúne dados de cadastro e troca de senha. O menu de idioma fecha com Esc ou ao clicar fora.
 
 ## Instalação e remoção
@@ -42,6 +42,10 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 | ![Prévia RGB com ferramentas de cor e camada](docs/images/rgb.png) | ![Quatro slots e ações de backup](docs/images/profiles.png) |
 
 [Mais capturas](docs/images) · [Editor RGB em janela menor](docs/images/rgb-compact.png)
+
+Em Editar RGB, **Salvar efeito estático** guarda a prévia em **Meus trabalhos**. Digite um nome e pressione Enter ou escolha **Salvar**. [Ver diálogo](docs/images/save-effect.png).
+
+Em **Pintar por jogo**, escolha CS2, LoL, VALORANT, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Os atalhos pintam a prévia. Use **Gravar na camada** para enviar o resultado ao teclado.
 
 ## Desenvolvimento
 

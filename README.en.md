@@ -12,7 +12,7 @@ The screenshots and setup steps in this README describe the main branch. The pac
 
 - **Keyboard** groups mapping, magnetic switches, advanced keys and other settings. The report rate is in other settings. Fn and macro recording have separate workspaces.
 - **Lighting** has effects, per-key editing and saved work. The controls use the driver’s effect list and native color, speed and brightness settings. The shortcuts below the preview lead to magnetic switches, advanced keys and macros.
-- The top selector shows the active slot and profile name. Click to switch slots or manage profiles. Each row has a primary action and a **⋯** menu. **Pronto para gravar** means the imported backup still needs to be written to the keyboard.
+- The selector next to the AI button, on the right of the title bar, shows the active slot and profile name. Click to switch slots or manage profiles. Each row has a primary action and a **⋯** menu. **Pronto para gravar** means the imported backup still needs to be written to the keyboard.
 - **Settings** contains version information, updates, startup preferences and a confirmed factory reset. **Account** includes account information and password changes. Click outside the language menu or press Esc to dismiss it.
 
 ## Install and uninstall
@@ -42,6 +42,10 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 | ![RGB preview with color and layer controls](docs/images/rgb.png) | ![Four onboard slots and backup actions](docs/images/profiles.png) |
 
 [More screenshots](docs/images) · [RGB editor in a smaller window](docs/images/rgb-compact.png)
+
+In **Light Edit**, **Save Static Light Effect** stores the preview under **My Works**. Enter a name and press Enter or choose **Save**. [View the dialog](docs/images/save-effect.png).
+
+Under **Paint by game**, choose CS2, LoL, VALORANT, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. The shortcuts paint the preview. Use **Write to Custom Layer** to send the result to the keyboard.
 
 ## Development
 
