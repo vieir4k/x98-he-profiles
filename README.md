@@ -46,6 +46,15 @@ O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção
 
 Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita perfis individuais v1/v2 e backups de quatro slots v3, além de backups legados v1/v2 com até quatro perfis. A exportação de arquivados usa o formato `attack-shark-x98-he-catalog` v1.
 
+### Comparar, recuperar e diagnosticar
+
+- Com o teclado conectado por **USB**, ative o slot. Abra **⋯ → Comparar com o teclado** para revisar a cópia local ou **Salvar no teclado** para ver a comparação antes de confirmar. Expanda **Mapeamentos por camada** e **Ajustes magnéticos** para ver os valores. O app indica se o RGB está fora do backup, desligado ou indisponível na leitura.
+- Ao confirmar, o app relê o slot e guarda a versão anterior antes de escrever. **Backups → Histórico de recuperação** mantém até três versões por slot no PC. Ative o slot original, escolha **Revisar e recuperar** e confira a comparação. O histórico segue a mesma confirmação de gravação. Fn e outras camadas RGB ficam fora dessa cópia.
+- **Perfis → Diagnóstico USB** mostra firmware, conexão, último slot confirmado, etapa e tempo das operações da sessão. **Ler slot ativo** é uma leitura com o teclado conectado. **Copiar diagnóstico** copia o texto para a área de transferência. Se uma gravação expirar ou tiver resultado parcial, confira o slot com uma nova leitura antes de repetir.
+- Em **Teclado → Switches magnéticos → Curso das teclas**, abra **Teste rápido** ao lado de **RT Stab**. Com a área em foco, pressione as teclas para ver a última tecla e as contagens de pressão e soltura. O teste registra os eventos que chegam ao app. A medição física do curso e da latência exige outro método.
+
+[Comparação de recuperação](docs/images/priority-recovery.png) · [Diagnóstico USB](docs/images/priority-usb.png) · [Teste rápido](docs/images/priority-quick-test.png)
+
 ## Telas
 
 | Editor RGB | Perfis do teclado |

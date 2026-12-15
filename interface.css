@@ -1665,3 +1665,68 @@ body :is(.attackshark-help-tip,.x98-hint)[data-side=right]::after { left:-5px; t
   box-shadow:0 7px 16px #0006;
 }
 #app .x98-light-group-options button[data-slot=button] { justify-content:flex-start; }
+
+/* Slot comparison and diagnostics */
+.attackshark-slots .slot-confirm:has(.x98-comparison:not([hidden])),
+.attackshark-slots .x98-profile-tool {
+  width:min(680px,calc(100vw - 40px));
+  max-width:none;
+  max-height:calc(100vh - 40px);
+  overflow:auto;
+}
+.x98-comparison,.x98-tool-list {
+  margin:12px 0 0;
+  padding:12px;
+  border:1px solid #45464d;
+  border-radius:7px;
+  background:#18191c;
+  color:#e9e9ec;
+  max-height:min(38vh,285px);
+  overflow:auto;
+  overflow-wrap:anywhere;
+}
+.x98-comparison details { margin-top:9px; }
+.x98-comparison summary { padding:4px 0; cursor:pointer; color:var(--x98-yellow); }
+.x98-comparison li { padding-block:4px; }
+.x98-tool-list { white-space:pre-wrap; }
+.x98-tool-row {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 16px;
+  padding:8px 0;
+}
+.x98-tool-row + .x98-tool-row { border-top:1px solid #3b3c41; }
+
+/* Local keyboard test beside the travel controls */
+#app .x98-quick-test { position:relative; flex:none; }
+#app .x98-quick-test-panel {
+  position:absolute;
+  inset-block-start:calc(100% + 7px);
+  inset-inline-end:0;
+  z-index:20;
+  width:min(310px,70vw);
+  box-sizing:border-box;
+  padding:12px;
+  background:#202124;
+  border:1px solid #515158;
+  border-radius:8px;
+  box-shadow:0 10px 24px #0009;
+  color:#f1f1f2;
+  white-space:normal;
+}
+#app .x98-quick-test-panel p { margin:0 0 8px; font-size:12px; line-height:1.45; }
+#app .x98-quick-test-panel .x98-test-note { margin:8px 0; color:#bdbdc5; }
+#app .x98-test-pad {
+  display:grid;
+  gap:4px;
+  padding:9px;
+  border:1px solid #5e5d61;
+  border-radius:6px;
+  background:#16171a;
+}
+#app .x98-test-pad:focus { outline:2px solid var(--x98-yellow); outline-offset:2px; }
+#app .x98-test-pad strong { font-size:15px; color:var(--x98-yellow); }
+#app .x98-test-pad span { font-size:12px; }
+#app .x98-test-actions { display:flex; flex-wrap:wrap; gap:6px; }

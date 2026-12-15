@@ -46,6 +46,15 @@ The installer checks the original file hashes, saves copies for rollback, and re
 
 Export backups before reinstalling Windows or clearing app data. The panel accepts v1/v2 individual profiles, v3 four-slot backups, and legacy v1/v2 collections of up to four profiles. Archived profiles export as `attack-shark-x98-he-catalog` v1. The patched panel uses Brazilian Portuguese labels.
 
+### Compare, recover, and troubleshoot
+
+- Connect by **USB** and activate the target slot. Under **Profiles**, choose **⋯ → Comparar com o teclado** to compare a backup with the device, or choose **Salvar no teclado** to review the changes before confirming. The dialog lists changes by layer and key, plus RGB coverage.
+- The app checks the slot again and saves its previous contents before writing. **Backups → Histórico de recuperação** keeps up to three versions per slot on the PC. Activate the original slot and choose **Revisar e recuperar**. Recovery uses the same confirmation flow. The snapshot covers the active RGB effect when readable. Other lighting and Fn layers are outside its scope.
+- Open **Diagnóstico USB** in Profiles for the connection, firmware, last confirmed slot, and operation timings. **Ler slot ativo** retries the read. **Copiar diagnóstico** copies the report locally.
+- Open **Teste rápido** next to **RT Stab** in the Magnetic Switches travel settings. Focus the test area to see the last key and press/release counts. This reports Windows keyboard events. It does not measure physical travel or latency.
+
+[Recovery preview](docs/images/priority-recovery.png) · [USB diagnostics](docs/images/priority-usb.png) · [Quick test](docs/images/priority-quick-test.png)
+
 ## Screens
 
 | RGB editor | Keyboard profiles |

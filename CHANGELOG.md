@@ -2,6 +2,9 @@
 
 ## Revisão da branch principal / Main branch update
 
+- PT-BR — Comparação por tecla antes de gravar, histórico local com até três versões por slot, diagnóstico USB por etapa e teste rápido de pressão e soltura junto ao Rapid Trigger.
+- EN — Per-key comparison before writing, local recovery history with up to three versions per slot, USB operation diagnostics, and a press/release test next to Rapid Trigger.
+
 - PT-BR — Diálogo de efeitos com contraste reforçado, seleção inicial do nome, validação de nomes vazios e ação Salvar. Cartão USB compacto com modelo, conexão e crédito em uma linha própria. O seletor de perfil fica à direita, junto à IA.
 - EN — Higher-contrast effect dialog with the default name selected, blank-name validation and a Save action. Compact USB device card with model, connection and a dedicated credit line. The profile selector sits next to the AI button.
 

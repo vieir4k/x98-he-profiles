@@ -109,6 +109,8 @@ async function apply(mode) {
       panel.indexOf("const deviceId"),
       panel.indexOf("function importData("),
     ) +
+    panel.slice(panel.indexOf("const magneticFields"),panel.indexOf("export function activateSlot(")) +
+    panel.slice(panel.indexOf("function catalogProfile"),panel.indexOf("function readCatalog")) +
     "const stopped=false,indexes=[0,1,2,3];" +
     panel.slice(
       panel.indexOf("    function assertActive"),
@@ -122,12 +124,15 @@ async function apply(mode) {
     "app",
     "localStorage",
     "requestX98Lighting",
+    "requestX98Snapshot",
     "requestX98Restore",
     "save",
     "ask",
     "status",
     "describeBackup",
-    source + ";return {storeOnDevice,currentProfile}",
+    "defaultName",
+    "crypto",
+    source + ";return {storeOnDevice,currentProfile,compareProfiles,readRecovery,keepRecovery}",
   )(
     v,
     localStorage,
@@ -142,6 +147,11 @@ async function apply(mode) {
         option: 1,
       };
     },
+    async () => ({
+      value:[{original:4,type:"ConfigNormal",value:4}],
+      configValuesForAllSonProfiles:[[{original:4,type:"ConfigNormal",value:4}],[],[],[]],
+      magnetismModes:[{original:4,index:0,travel:2}]
+    }),
     async () => output.push("keys"),
     (i, p) => (saved = p),
     async () => {
@@ -150,6 +160,8 @@ async function apply(mode) {
     },
     () => {},
     () => [],
+    index => "Perfil " + (index + 1),
+    require("node:crypto").webcrypto,
   );
   const snapshot = {
     configs: [2, 0, 3, 1].map((i) => ({
@@ -165,9 +177,11 @@ async function apply(mode) {
   await profileApi.storeOnDevice(0, entry, null);
   assert.equal(saved, null);
   assert.equal(output.length, 0);
+  assert.equal(profileApi.readRecovery().length,0);
   deny = false;
   await profileApi.storeOnDevice(0, entry, null);
   assert.deepEqual(output, ["keys"]);
+  assert.equal(profileApi.readRecovery()[0].profile.magnetismModes[0].travel,2);
   assert.deepEqual(
     saved.profile.configValuesForAllSonProfiles.map((l) => l[0].id),
     [0, 1, 2, 3],
@@ -176,6 +190,18 @@ async function apply(mode) {
   await profileApi.storeOnDevice(0, entry, saved.profile);
   assert.deepEqual(output, ["keys", "rgb"]);
   assert.equal(saved.needsRestore, false);
+  const before = profileApi.readRecovery()[0].profile;
+  const after = {...before, value:[{original:4,type:"ConfigNormal",value:5}],
+    lighting:undefined, magnetismModes:[{original:4,index:0,travel:1}]};
+  const comparison = profileApi.compareProfiles(before,after);
+  assert.equal(comparison.mapping.length,1);
+  assert.equal(comparison.magnetic.length,1);
+  assert.match(comparison.rgb,/não inclui RGB/);
+  assert.match(profileApi.compareProfiles({...before,lighting:undefined},before).rgb,/indisponível/);
+  const archive = [1,2,3,4].reduce((list, travel) => profileApi.keepRecovery(list,0,{
+    ...before,magnetismModes:[{original:4,index:0,travel}]
+  }),[]);
+  assert.deepEqual(archive.map(item=>item.profile.magnetismModes[0].travel),[4,3,2]);
   output = [];
   change = true;
   await assert.rejects(profileApi.storeOnDevice(0, entry, saved.profile));

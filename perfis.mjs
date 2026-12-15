@@ -1,4 +1,4 @@
-import { mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98KeyTest, publishX98Profile, requestX98Lighting, requestX98Restore, selectX98Slot } from "./index.b078bf5f.js";
+import { mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98KeyTest, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -6,12 +6,38 @@ const storageKey = "DeviceTest_02_2964";
 const aliasesKey = "attackshark-x98he-slot-names";
 const slotsKey = "attackshark-x98he-profiles-v3";
 const catalogKey = "attackshark-x98he-library-v1";
+const recoveryKey = "attackshark-x98he-recovery-v1";
 const catalogFormat = "attack-shark-x98-he-catalog";
 const format = "attack-shark-x98-he-profile";
 const libraryFormat = "attack-shark-x98-he-library";
 const keyboard = () => app.getCurrentDevice?.();
 const isX98 = () => Number(keyboard()?.deviceType?.id) === deviceId && keyboard()?.deviceType?.type === "keyboard";
 const slot = () => Number(keyboard()?.KB改键设置?.当前按键层 ?? 0);
+const usbHistory = [];
+let lastUsbSlot = null;
+const usbText = {
+    read:"Leitura do slot", identify:"Confirmar slot", mapping:"Mapeamentos", magnetic:"Ajustes magnéticos",
+    rgb:"Iluminação", rate:"Taxa de atualização", write:"Gravação e conferência", local:"Cópia no PC", activate:"Troca de slot"
+};
+const usbResults = {pending:"Em andamento", ok:"Confirmado", failed:"Falhou", unknown:"Resultado incerto"};
+
+function recordUsb(slotNumber,phase,result,elapsed) {
+    usbHistory.unshift({slot:slotNumber+1,phase:usbText[phase],result:usbResults[result],elapsed:Math.round(elapsed)});
+    if (usbHistory.length > 24) usbHistory.pop();
+}
+
+async function usbStep(index,phase,action) {
+    const started = performance.now();
+    try {
+        const result = await action();
+        recordUsb(index,phase,"ok",performance.now()-started);
+        return result;
+    } catch (error) {
+        const result = error.outcomeUnknown ? "unknown" : "failed";
+        recordUsb(index,phase,result,performance.now()-started);
+        throw error;
+    }
+}
 
 function object(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -289,6 +315,83 @@ function describeBackup(profile) {
     ];
 }
 
+const magneticFields = {
+    travel:"Acionamento", liftTravel:"Soltura", deadZoneTravel:"Zona morta", topDeadZoneTravel:"Zona morta superior",
+    fire:"Rapid Trigger", firePressTravel:"RT pressão", fireLiftTravel:"RT soltura",
+    option:"Modo", 轴体:"Switch", snapKey:"Snap Key"
+};
+
+function canonical(value) {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (!object(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key,canonical(value[key])]));
+}
+
+const sameValue = (left,right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+const keyIdentity = item => item.original ?? item.hid ?? item.id;
+const keyIndex = item => item.index ?? 0;
+function keyed(records) {
+    const entries = new Map();
+    for (const item of records) {
+        const identity = keyIdentity(item);
+        if (typeof identity !== "string" && !Number.isFinite(identity)) throw new Error("Um registro do perfil não identifica a tecla.");
+        const key = JSON.stringify([identity,keyIndex(item)]);
+        if (entries.has(key)) throw new Error("O perfil tem registros duplicados para a mesma tecla.");
+        entries.set(key,item);
+    }
+    return entries;
+}
+
+function changesIn(before, after, partial = false) {
+    const left = keyed(before), right = keyed(after);
+    const keys = partial ? right.keys() : new Set([...left.keys(),...right.keys()]);
+    return [...keys].flatMap(key => {
+        const current = left.get(key), next = right.get(key);
+        return sameValue(current,next) ? [] : [{current,next}];
+    });
+}
+
+function compareProfiles(before, after) {
+    const layers = profile => [profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)];
+    const currentLayers = layers(before);
+    const mapping = layers(after).flatMap((items,i)=>changesIn(currentLayers[i]??[],items).map(change=>({...change,layer:i})));
+    const magnetic = changesIn(before.magnetismModes,after.magnetismModes,true);
+    const rgb = !after.lighting ? "O backup não inclui RGB. A iluminação do teclado será preservada." :
+        !before.lighting ? "A leitura do RGB atual ficou indisponível. A cópia de recuperação ficará sem RGB." :
+        sameValue(before.lighting,after.lighting) ? "RGB sem diferenças." :
+        after.lighting.type === "LightOff" ? "O backup desliga a iluminação." : "O backup altera o efeito ou as cores.";
+    return {mapping,magnetic,rgb,rateChanged:Boolean(after.reportRate && before.reportRate !== after.reportRate)};
+}
+
+function readRecovery() {
+    const list = JSON.parse(localStorage.getItem(recoveryKey) || "[]");
+    if (!Array.isArray(list)) throw new Error("Não foi possível ler o histórico de recuperação.");
+    return list.filter(item => object(item) && typeof item.id === "string" && Number.isInteger(item.index) &&
+        item.index >= 0 && item.index < 4 && Number.isFinite(item.at))
+        .map(item=>({...item,profile:catalogProfile(item.profile)}));
+}
+
+function keepRecovery(list,index,profile) {
+    const latest = list.find(item=>item.index===index);
+    if (latest && sameValue(latest.profile,profile)) return list;
+    const copy = {id:crypto.randomUUID(),index,profile,at:Date.now()};
+    const older = new Set(list.filter(item=>item.index===index).slice(2).map(item=>item.id));
+    return [copy,...list.filter(item=>!older.has(item.id))];
+}
+
+function displayValue(value) {
+    if (value == null) return "—";
+    if (typeof value === "boolean") return value ? "Ligado" : "Desligado";
+    if (typeof value === "number") return String(value);
+    return typeof value === "string" ? value : JSON.stringify(canonical(value));
+}
+
+function mappingLabel(item) {
+    if (!item) return "Padrão da camada";
+    const value = item.value ?? item.key ?? item.keys ?? item.config;
+    return [item.type, value == null ? "" : displayValue(value)].filter(Boolean).join(" · ") || "Configuração personalizada";
+}
+
 export function activateSlot(index, active) {
     const device = keyboard();
     if (!isX98() || !device?.isOnline) throw new Error("Conecte o X98 HE para trocar de slot.");
@@ -315,6 +418,7 @@ export function activateSlot(index, active) {
 }
 
 const slotIcons = {
+    compare: "M8 5h12m-4-4 4 4-4 4M16 19H4m4-4-4 4 4 4",
     import: "M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
     export: "M12 4v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
     rename: "m14 6 4 4M4 20l4-.8L20 7.2 16.8 4 4.8 16 4 20Z",
@@ -335,12 +439,14 @@ export function mountProfiles(host, target) {
             <div class="slot-actions">
                 <button type="button" data-slot="button" data-variant="outline" data-community aria-expanded="false" aria-controls="x98-community-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a5 5 0 0 1 .6-9.7 7 7 0 0 1 13 2.4 4 4 0 0 1 .4 7.6M12 11v10m-4-4 4 4 4-4"/></svg>Importar da Comunidade</button>
                 <button type="button" data-slot="button" data-variant="outline" data-key-test>Testar teclas</button>
+                <button type="button" data-slot="button" data-variant="outline" data-diagnostics>Diagnóstico USB</button>
                 <button type="button" data-slot="button" data-variant="outline" data-all>Backups <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                 <div class="x98-files-menu" id="x98-backups" hidden>
                     <button type="button" data-capture>Copiar slot ativo para o PC</button>
                     <button type="button" data-import>Importar os 4 slots</button>
                     <button type="button" data-export>Exportar os 4 slots</button>
                     <button type="button" data-catalog-export hidden>Exportar perfis arquivados</button>
+                    <button type="button" data-recover>Histórico de recuperação</button>
                 </div>
             </div>
         </header>
@@ -357,7 +463,24 @@ export function mountProfiles(host, target) {
         <table><thead><tr><th scope="col">Slot</th><th scope="col">Perfil</th><th scope="col">Cópia no PC</th><th scope="col">Ações</th></tr></thead><tbody></tbody></table>
         <dialog data-slot="alert-dialog-content" class="slot-confirm" role="alertdialog" aria-labelledby="x98-confirm-title" aria-describedby="x98-confirm-message">
             <h2 id="x98-confirm-title"></h2><p id="x98-confirm-message"></p><ul hidden></ul>
+            <section class="x98-comparison" hidden></section>
             <div class="slot-actions"><button type="button" data-slot="button" data-variant="outline" data-cancel autofocus>Cancelar</button><button type="button" data-slot="button" data-variant="default" data-continue>Confirmar</button></div>
+        </dialog>
+        <dialog data-slot="alert-dialog-content" class="slot-confirm x98-profile-tool" data-recovery-dialog aria-labelledby="x98-recovery-title">
+            <h2 id="x98-recovery-title">Histórico de recuperação</h2>
+            <p>Cópias feitas antes de substituir dados no teclado. Escolha uma versão para revisar no slot original.</p>
+            <div class="x98-tool-list" data-recovery-list></div>
+            <div class="slot-actions"><button type="button" data-slot="button" data-variant="outline" data-close-recovery autofocus>Fechar</button></div>
+        </dialog>
+        <dialog data-slot="alert-dialog-content" class="slot-confirm x98-profile-tool" data-diagnostic-dialog aria-labelledby="x98-diagnostic-title">
+            <h2 id="x98-diagnostic-title">Diagnóstico USB</h2>
+            <p data-diagnostic-state role="status"></p>
+            <pre class="x98-tool-list" data-diagnostic-report tabindex="0" aria-label="Relatório USB"></pre>
+            <div class="slot-actions">
+                <button type="button" data-slot="button" data-variant="outline" data-close-diagnostics autofocus>Fechar</button>
+                <button type="button" data-slot="button" data-variant="outline" data-copy-diagnostics>Copiar diagnóstico</button>
+                <button type="button" data-slot="button" data-variant="default" data-retry-read>Ler slot ativo</button>
+            </div>
         </dialog>
         <p role="status" class="slot-status"></p>
         <input type="file" accept=".json,application/json" hidden>
@@ -465,7 +588,46 @@ export function mountProfiles(host, target) {
         download({ format, version: profile.lighting ? 2 : 1, profile }, profileFilename(profile.name, index));
     }
 
-    function ask(message, details = [], confirm = "Confirmar") {
+    function renderComparison(comparison) {
+        const area = find(".x98-comparison");
+        area.hidden = !comparison;
+        area.replaceChildren();
+        if (!comparison) return;
+        const summary = document.createElement("p");
+        const {mapping,magnetic,rgb,rateChanged} = comparison;
+        summary.textContent = `Mapeamento: ${mapping.length} · Ajustes magnéticos: ${magnetic.length}. ${rgb}`;
+        area.append(summary);
+        if (rateChanged) {
+            const rate = document.createElement("p");
+            rate.textContent = "O backup também altera a taxa de atualização.";
+            area.append(rate);
+        }
+        for (const [name,records,isMagnetic] of [["Mapeamentos por camada",mapping,false],["Ajustes magnéticos",magnetic,true]]) {
+            if (!records.length) continue;
+            const list = document.createElement("details");
+            const label = document.createElement("summary");
+            label.textContent = `${name} (${records.length})`;
+            const rows = document.createElement("ul");
+            for (const {current,next,layer} of records) {
+                const item = document.createElement("li");
+                const key = next ?? current;
+                const identity = keyIdentity(key);
+                const head = `Tecla ${x98KeyLabel(identity)}${keyIndex(key) ? " · posição "+keyIndex(key) : ""}`;
+                if (isMagnetic) {
+                    const fields = [...new Set([...Object.keys(current??{}),...Object.keys(next??{})])]
+                        .filter(field=>!sameValue(current?.[field],next?.[field]));
+                    item.textContent = `${head} · ${fields.map(field=>`${magneticFields[field]??field} ${displayValue(current?.[field])} → ${displayValue(next?.[field])}`).join(" · ")}`;
+                } else {
+                    item.textContent = `${head} · camada ${layer+1} · ${mappingLabel(current)} → ${mappingLabel(next)}`;
+                }
+                rows.append(item);
+            }
+            list.append(label,rows);
+            area.append(list);
+        }
+    }
+
+    function ask(message, details = [], confirm = "Confirmar", comparison = null, viewOnly = false) {
         if (stopped) return Promise.resolve(false);
         status("");
         confirmation.querySelector("h2").textContent = confirm;
@@ -477,7 +639,10 @@ export function mountProfiles(host, target) {
             return item;
         }));
         summary.hidden = !details.length;
+        renderComparison(comparison);
         find("[data-continue]").textContent = confirm;
+        find("[data-continue]").hidden = viewOnly;
+        find("[data-cancel]").textContent = viewOnly ? "Fechar" : "Cancelar";
         confirmation.showModal();
         find("[data-cancel]").focus();
         return new Promise(resolve => { answer = resolve; });
@@ -590,6 +755,19 @@ export function mountProfiles(host, target) {
         return safeProfile({ ...profile, reportRate: device.其他设置?.reportRate, lighting });
     }
 
+    async function readDeviceProfile(device,index) {
+        assertActive(device,index);
+        const data = await usbStep(index,"read",()=>requestX98Snapshot(device,index,
+            (phase,result,elapsed)=>recordUsb(index,phase,result,elapsed)));
+        assertActive(device,index);
+        lastUsbSlot = index;
+        let lighting;
+        try { lighting = await usbStep(index,"rgb",async()=>safeLighting(await requestX98Lighting(device,index))); }
+        catch { /* A confirmed keyboard read can still be used without a lighting snapshot. */ }
+        assertActive(device,index);
+        return safeProfile({deviceType:{id:deviceId},name:defaultName(index),...data,lighting});
+    }
+
     async function capture(index, entry) {
         const device = keyboard();
         assertActive(device, index);
@@ -608,26 +786,127 @@ export function mountProfiles(host, target) {
             !device.deviceType.lightLayout?.types?.some(mode => mode.type === profile.lighting.type))
             throw new Error("O efeito RGB é incompatível com o teclado conectado.");
         const origin = imported ? "a cópia do PC" : "os ajustes atuais do app";
+        status("Lendo o slot ativo para comparar…");
+        const before = await readDeviceProfile(device,index);
+        if (profile.reportRate && !before.reportRate) {
+            throw new Error("O teclado não confirmou a taxa de atualização atual. Tente ler o slot de novo antes de gravar.");
+        }
+        const comparison = compareProfiles(before,profile);
         if (!await ask(`Salvar “${profile.name}” no slot ${index + 1} usando ${origin}? Os ajustes correspondentes serão substituídos.`,
-            describeBackup(profile), "Salvar no teclado")) return;
+            describeBackup(profile), "Salvar no teclado",comparison)) return;
         assertActive(device, index);
         if (!imported && JSON.stringify(slotData(currentSnapshot(), index, profile.name)) !==
             JSON.stringify(safeProfile({...profile, lighting:undefined, reportRate:undefined})))
             throw new Error("Os ajustes mudaram. Confira o perfil e tente novamente.");
+        status("Confirmando o slot e guardando a versão anterior…");
+        if (!sameValue(before,await readDeviceProfile(device,index))) {
+            throw new Error("O conteúdo do teclado mudou durante a revisão. Compare o slot novamente.");
+        }
+        assertActive(device,index);
+        try {
+            localStorage.setItem(recoveryKey,JSON.stringify(keepRecovery(readRecovery(),index,before)));
+        } catch {
+            throw new Error("Não foi possível guardar a versão anterior. A gravação não começou.");
+        }
         status("Gravando e conferindo o perfil…");
-        await requestX98Restore(device, index, profile);
+        await usbStep(index,"write",()=>requestX98Restore(device,index,profile,
+            (phase,result,elapsed)=>recordUsb(index,phase,result,elapsed)));
         assertActive(device, index);
         if (imported && profile.lighting) {
-            try { await requestX98Lighting(device, index, profile.lighting); }
+            try { await usbStep(index,"rgb",()=>requestX98Lighting(device, index, profile.lighting)); }
             catch (error) { throw new Error("Teclas e ajustes magnéticos gravados. RGB: " + error.message); }
         }
         assertActive(device, index);
         try { save(index, {name:profile.name, profile, needsRestore:false}); }
-        catch { throw new Error("Perfil gravado no teclado. Não foi possível salvar a cópia no PC."); }
+        catch {
+            recordUsb(index,"local","failed",0);
+            throw new Error("Perfil gravado no teclado. Não foi possível salvar a cópia no PC.");
+        }
         status("Perfil salvo no slot " + (index + 1) + " e no PC" + (profile.lighting ? " com RGB." : "."));
     }
 
     find("[data-capture]").onclick = () => run(() => capture(active, slots[active]), "Copiando slot…");
+
+    const recoveryDialog = find("[data-recovery-dialog]");
+    const diagnosticDialog = find("[data-diagnostic-dialog]");
+    let readingDiagnostics = false;
+
+    function showRecovery() {
+        const list = find("[data-recovery-list]");
+        list.replaceChildren();
+        try {
+            for (const item of readRecovery()) {
+                const row = document.createElement("div");
+                row.className = "x98-tool-row";
+                const label = document.createElement("span");
+                label.textContent = `Slot ${item.index+1} · ${new Date(item.at).toLocaleString("pt-BR")}${item.profile.lighting ? "" : " · Sem RGB na cópia"}`;
+                const canRestore = connected && active === item.index && keyboard()?.deviceType?.connect === "usb";
+                const review = button("Revisar e recuperar",()=>{
+                    recoveryDialog.close();
+                    void run(()=>storeOnDevice(item.index,slots[item.index],item.profile),"Preparando recuperação…");
+                },!canRestore);
+                row.append(label,review);
+                list.append(row);
+            }
+            if (!list.childElementCount) list.textContent = "O histórico ainda está vazio. A próxima gravação confirmada guardará a versão anterior.";
+        } catch (error) {
+            list.textContent = error.message;
+        }
+        recoveryDialog.showModal();
+    }
+
+    function refreshDiagnostics(message = "") {
+        const device = keyboard();
+        const transport = {usb:"USB","24g":"2,4 GHz",bt:"Bluetooth"}[device?.deviceType?.connect]??"indisponível";
+        const usbVersion = device?.deviceType?.version?.usb;
+        const firmware = Number.isInteger(usbVersion) && usbVersion>0 ?
+            `ID${deviceId}_V${usbVersion.toString(16).toUpperCase()}` : null;
+        const report = [
+            "Attack Shark X98 HE · Driver compatível: v4 3.1.12",
+            `Firmware: ${firmware??"indisponível no estado do app"}`,
+            `Conexão: ${device?.isOnline?transport:"desconectado"}`,
+            `Último slot confirmado nesta sessão: ${lastUsbSlot===null?"—":lastUsbSlot+1}`,
+            "",
+            ...usbHistory.map(entry=>`Slot ${entry.slot} · ${entry.phase} · ${entry.result} · ${entry.elapsed} ms`)
+        ];
+        if (!usbHistory.length) report.push("Nenhuma operação USB registrada nesta sessão.");
+        find("[data-diagnostic-report]").textContent = report.join("\n");
+        find("[data-diagnostic-state]").textContent = message;
+        find("[data-retry-read]").disabled = readingDiagnostics || busy || !indexes.includes(active) ||
+            !device?.isOnline || device.deviceType?.connect !== "usb";
+    }
+
+    find("[data-recover]").onclick = showRecovery;
+    find("[data-close-recovery]").onclick = ()=>recoveryDialog.close();
+    find("[data-diagnostics]").onclick = () => {
+        refreshDiagnostics();
+        diagnosticDialog.showModal();
+    };
+    find("[data-close-diagnostics]").onclick = ()=>diagnosticDialog.close();
+    find("[data-copy-diagnostics]").onclick = async () => {
+        try {
+            await navigator.clipboard.writeText(find("[data-diagnostic-report]").textContent);
+            refreshDiagnostics("Diagnóstico copiado.");
+        } catch {
+            refreshDiagnostics("Não foi possível copiar. Selecione o relatório e use Ctrl+C.");
+        }
+    };
+    find("[data-retry-read]").onclick = async () => {
+        if (readingDiagnostics) return;
+        readingDiagnostics = true;
+        const device = keyboard(), index = slot();
+        refreshDiagnostics("Lendo o slot ativo sem gravar…");
+        let message;
+        try {
+            const profile = await readDeviceProfile(device,index);
+            message = profile.lighting ? "Leitura de teclas, ajustes magnéticos e RGB confirmada." : "Leitura de teclas e ajustes magnéticos confirmada. RGB indisponível.";
+        } catch (error) {
+            message = error.message || "A leitura não foi confirmada. Confira a conexão USB.";
+        } finally {
+            readingDiagnostics = false;
+            if (!stopped) refreshDiagnostics(message);
+        }
+    };
 
     function appendSlotActions(actions, index, entry) {
         const offline = !connected || index !== active;
@@ -670,6 +949,12 @@ export function mountProfiles(host, target) {
         }
         if (entry.profile) {
             const profile = entry.profile;
+            if (usb && !offline) {
+                addAction("compare","Comparar com o teclado",()=>run(async()=>{
+                    const before = await readDeviceProfile(keyboard(),index);
+                    await ask(`Cópia do PC e estado lido do slot ${index+1}.`,describeBackup(profile),"Comparar com o teclado",compareProfiles(before,profile),true);
+                },"Lendo o slot ativo para comparar…"),busy || !ready,false,"Mostra diferenças sem gravar.");
+            }
             addAction("export", "Exportar perfil", () => exportOne(profile, index), busy || !ready,
                 false, "Baixa o backup deste slot como arquivo JSON com o nome do perfil.");
             addAction("publish", "Publicar na Comunidade", () => run(async () => {
@@ -788,7 +1073,8 @@ export function mountProfiles(host, target) {
             cell.append(actions);
             if (index !== active) {
                 const activate = button("Ativar", () => run(async () => {
-                    await activateSlot(index, active);
+                    await usbStep(index,"activate",()=>activateSlot(index,active));
+                    lastUsbSlot = index;
                     active = index;
                     status((entry.name || defaultName(index)) + " ativado.");
                 }, "Trocando de perfil…"), busy || !ready || !connected);
@@ -907,6 +1193,7 @@ export function mountProfiles(host, target) {
     const sync = ({ detail }) => {
         if (detail.device !== keyboard() || active === detail.index) return;
         active = detail.index;
+        lastUsbSlot = detail.index;
         if (!busy) render();
     };
     document.addEventListener("pointerdown", dismissOutside, true);
