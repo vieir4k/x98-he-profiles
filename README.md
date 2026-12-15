@@ -4,7 +4,26 @@
 
 Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, testada no X98 HE com ID interno **2964**. O projeto contém o instalador da modificação, JavaScript e CSS. Use a instalação oficial do fabricante como base.
 
-As telas e instruções deste README correspondem à branch principal. O pacote publicado em Releases corresponde à versão v1.0.0.
+## Baixar e instalar a versão atual
+
+[**Baixar a versão atual (.zip)**](https://github.com/vieir4k/x98-he-profiles/archive/refs/heads/main.zip)
+
+No GitHub, o mesmo download fica em **Code → Download ZIP**, na branch **main**.
+
+> [!IMPORTANT]
+> A seção **Releases** oferece o pacote antigo **v1.0.0**. O botão acima baixa a revisão atual da branch **main**, com as melhorias mais recentes.
+
+1. Tenha o **Attack Shark Driver v4 3.1.12** oficial instalado no Windows e funcionando com o **X98 HE (ID 2964)**. Feche o driver, inclusive na bandeja do Windows.
+2. Extraia o ZIP. Abra o PowerShell na pasta extraída, onde está o arquivo `Instalar-Perfis.ps1`.
+3. Execute o comando abaixo e reabra o driver após a instalação.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar-Perfis.ps1
+```
+
+Para voltar ao driver original, feche o app e rode o mesmo comando com `-Remover`.
+
+O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção e rejeita versões incompatíveis. Use `-AppRoot` para indicar outra pasta `resources\app`. Uma atualização oficial pode substituir a modificação. Para buscar o driver original, consulte a [página de downloads da Attack Shark](https://attackshark.com/pages/driver-download) e confirme o modelo e a versão antes de instalar.
 
 ![Switches magnéticos e ajustes de Rapid Trigger](docs/images/switches.png)
 
@@ -14,14 +33,6 @@ As telas e instruções deste README correspondem à branch principal. O pacote 
 - **Iluminação** reúne Efeitos, Editar RGB e Meus trabalhos. Selecione um efeito à esquerda. A prévia à direita usa as cores do teclado. Os botões abaixo abrem os ajustes de switches, teclas avançadas e macros.
 - O seletor à direita da barra superior, ao lado da IA, mostra o slot ativo e o nome do perfil. Clique nele para trocar de slot ou abrir **Gerenciar perfis**. Em **Perfis**, cada linha mostra a ação principal. O menu **⋯** reúne as demais ações do slot. **Pronto para gravar** indica que a cópia ainda precisa ser gravada.
 - **Configurações** reúne versões, atualizações, inicialização e restauração de fábrica. Restaurar pede confirmação. **Conta** reúne dados de cadastro e troca de senha. O menu de idioma fecha com Esc ou ao clicar fora.
-
-## Instalação e remoção
-
-1. Confirme que o seu X98 HE funciona com o Attack Shark Driver v4 **3.1.12**. Feche o app, inclusive na bandeja do Windows.
-2. Obtenha o código com `git clone https://github.com/vieir4k/x98-he-profiles.git`. Abra o PowerShell na pasta do repositório e execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\Instalar-Perfis.ps1`.
-3. Abra o driver novamente. Para remover a modificação, feche o driver e rode o mesmo comando com `-Remover`.
-
-O script confere o SHA-256 dos arquivos originais, guarda cópias para remoção e rejeita versões incompatíveis. Use `-AppRoot` para indicar outra pasta `resources\app`. Uma atualização oficial pode substituir a modificação. Para buscar o driver original, consulte a [página de downloads da Attack Shark](https://attackshark.com/pages/driver-download) e confirme o modelo e a versão antes de instalar.
 
 ## Perfis e backups
 
