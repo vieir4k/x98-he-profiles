@@ -15,7 +15,7 @@ const paint = vm.runInContext('paintX98LightKeys', context);
 
 (async () => {
     assert.deepEqual(Array.from(presets, item => item.name),
-        ['CS2', 'LoL', 'VALORANT', 'Rainbow Six Siege', 'Apex Legends', 'Dota 2']);
+        ['CS2', 'LoL', 'Valorant', 'Rainbow Six Siege', 'Apex Legends', 'Dota 2']);
     for (const { name, keys: codes } of presets) {
         assert.equal(new Set(codes).size, codes.length, name);
         const keys = Object.fromEntries(['F12', ...codes].map(code => [code, { keyColor: 0 }]));

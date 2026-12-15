@@ -1317,7 +1317,7 @@ const x98ShooterKeys=["KeyW","KeyA","KeyS","KeyD","ShiftLeft","ControlLeft","Spa
 const x98GameLighting=[
     {name:"CS2",keys:[...x98ShooterKeys,"Digit5","KeyB","KeyE","KeyF","KeyG","KeyQ"]},
     {name:"LoL",keys:["KeyQ","KeyW","KeyE","KeyR","KeyD","KeyF","KeyB","KeyP","Space","Tab","Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7"]},
-    {name:"VALORANT",keys:[...x98ShooterKeys,"KeyB","KeyC","KeyE","KeyF","KeyG","KeyQ","KeyX"]},
+    {name:"Valorant",keys:[...x98ShooterKeys,"KeyB","KeyC","KeyE","KeyF","KeyG","KeyQ","KeyX"]},
     {name:"Rainbow Six Siege",keys:[...x98ShooterKeys,"KeyC","KeyE","KeyF","KeyG","KeyQ","KeyV","KeyX","KeyZ"]},
     {name:"Apex Legends",keys:[...x98ShooterKeys,"KeyC","KeyE","KeyG","KeyH","KeyM","KeyN","KeyQ","KeyV","KeyZ"]},
     {name:"Dota 2",keys:["KeyQ","KeyW","KeyE","KeyR","KeyD","KeyF","KeyZ","KeyX","KeyC","KeyV","KeyB","KeyN","KeyT","Tab","Space","Digit1","Digit2","Digit3"]}

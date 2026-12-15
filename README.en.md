@@ -45,7 +45,7 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 
 In **Light Edit**, **Save Static Light Effect** stores the preview under **My Works**. Enter a name and press Enter or choose **Save**. [View the dialog](docs/images/save-effect.png).
 
-Under **Paint by game**, choose CS2, LoL, VALORANT, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. The shortcuts paint the preview. Use **Write to Custom Layer** to send the result to the keyboard.
+Under **Paint by game**, choose CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. The shortcuts paint the preview. Use **Write to Custom Layer** to send the result to the keyboard.
 
 ## Development
 
