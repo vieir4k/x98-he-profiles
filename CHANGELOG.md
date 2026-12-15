@@ -1,5 +1,12 @@
 # Histórico de mudanças / Changelog
 
+## v1.1.1
+
+- PT-BR — Um preset de jogo substitui o anterior no editor RGB e preserva a pintura manual. Desfazer e refazer mantêm esse comportamento.
+- EN — Switching game presets replaces the previous preset in the RGB editor while preserving manual colors. Undo and redo retain that behavior.
+- PT-BR — A Comunidade mantém a paginação visível durante a busca e permite tentar novamente quando o carregamento falha.
+- EN — Community pagination remains visible while a page loads, with a retry option if the request fails.
+
 ## v1.1.0
 
 - PT-BR — Instalador gráfico para Windows com opções para instalar, atualizar e restaurar o driver original. Download direto em Releases.

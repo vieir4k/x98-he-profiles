@@ -56,7 +56,7 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 
 Em Editar RGB, **Salvar efeito estático** guarda a prévia em **Meus trabalhos**. Digite um nome e pressione Enter ou escolha **Salvar**. [Ver diálogo](docs/images/save-effect.png).
 
-Em **Pintar por jogo**, escolha CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Os atalhos pintam a prévia. Use **Gravar na camada** para enviar o resultado ao teclado.
+Em **Pintar por jogo**, escolha CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. Ao escolher outro jogo, o app substitui o preset anterior e preserva as demais cores da prévia. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Use **Gravar na camada** para enviar o resultado ao teclado.
 
 ## Desenvolvimento
 

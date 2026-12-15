@@ -1,5 +1,5 @@
 param(
-    [string]$Version = '1.1.0',
+    [string]$Version = '1.1.1',
     [string]$OutputPath = (Join-Path $PSScriptRoot '..\dist\X98-HE-Profiles-Setup.exe')
 )
 

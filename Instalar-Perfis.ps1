@@ -495,12 +495,25 @@ if (!$logout -or !$changePass) { throw 'Comandos da conta indisponiveis.' }
 $accStart = 'e.jsx(s,{type:"左右___主轴居中",w:"full",h:"full",style:{alignItems:"flex-start",paddingTop:"31px"'
 $views.account = Replace-Once $views.account $accStart ('isX98ProfileDevice()?e.jsx(X98Account,{strings:t,user:d,fields:[x,a,n],setters:[m,P,E],waiting:i.isWaitingServerResponse,login:()=>{j(!0);V.logInOrRegisterPopUpInitialPage="login"},logout:'+$logout+',submit:'+$changePass+'}):'+$accStart)
 
-# Use one status per request. Keep pagination state and the original page callbacks.
+# Keep the remote page controls visible while rows load, including empty pages.
+$bundle = Replace-Once $bundle 'getListData:{},totalPages:0,currentPage:1,pageSize:6' 'getListData:{},totalPages:0,currentPage:1,pageSize:6,x98PageStatus:"",x98PageRetry:0'
 $communityView = Replace-Once $communityView 'e.isWaitingShareImage&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"' 'e.isWaitingShareImage&&(!e.isWaitingServerResponse||e.current社区分享SubpageIndex===ge.动画分享)&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"'
+$communityView = 'import{watchX98CommunityPage}from"./index.b078bf5f.js";' + $communityView
+$communityView = Replace-Once $communityView 'return e.supportDynamicLightEffects,ce(S).then(U=>{s&&(e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif)))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l]' 'return watchX98CommunityPage(e.state_communitySharingPage,ce(S),()=>s,U=>{e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'return(async a=>{' 'return watchX98CommunityPage(e.state_communitySharingPage,(async a=>{'
+$communityView = Replace-Once $communityView ')(f).then(async a=>{x&&(e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h)))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>x,a=>{e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'return(async h=>{const n=Z;if(!n)return[];if(h==="new")' 'return watchX98CommunityPage(e.state_communitySharingPage,(async h=>{const n=Z;if(!n)return[];if(h==="new")'
+$communityView = Replace-Once $communityView ')(f).then(async h=>{j&&(e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro)))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>j,h=>{e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'const n=await ne.getAllShareImageList();if(n===void 0||n.length===0)return[];const y=new Array' 'const n=(await ne.getAllShareImageList())??[];const y=new Array'
+$communityView = $communityView.Replace('if(_.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(_.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('if(g.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(g.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('),y.errCode!==0)return[];if(!j)return[];e.state_communitySharingPage.imageShareList', '),!j)return[];if(y.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList')
 $views.table = Replace-Once $views.table 't.jsx(N,{}),t.jsx(T,{type:"小标题",text:x.请稍候||"请稍候"})' 't.jsx(N,{text:x.请稍候})'
-$views.table = 'import{X98Pager,isX98ProfileDevice}from"./index.b078bf5f.js";' + $views.table
+$views.table = 'import{X98Pager,X98CommunityPageState,isX98ProfileDevice}from"./index.b078bf5f.js";' + $views.table
+$views.table = Replace-Once $views.table 'const x=W(),{safeExecute:h}' 'const x=W(),x98Remote=isX98ProfileDevice()&&u>0&&o.current社区分享SubpageIndex!==q.动画分享,x98List=o.state_communitySharingPage,{safeExecute:h}'
+$views.table = Replace-Once $views.table 'n.length===0&&!o.isWaitingServerResponse?t.jsxs(y,' 'n.length===0&&!o.isWaitingServerResponse&&!(x98Remote&&(r>1||x98List.x98PageStatus==="loading"||x98List.x98PageStatus==="failed"))?t.jsxs(y,'
+$views.table = Replace-Once $views.table 'children:[P().map((e,i)=>t.jsx(O,' 'children:[x98Remote&&n.length===0&&t.jsx(X98CommunityPageState,{page:d,status:x98List.x98PageStatus,retry:()=>x98List.x98PageRetry++}),P().map((e,i)=>t.jsx(O,'
+$views.table = Replace-Once $views.table 'o.isWaitingServerResponse&&o.current社区分享SubpageIndex!=q.动画分享&&t.jsxs(y,' 'o.isWaitingServerResponse&&!x98Remote&&o.current社区分享SubpageIndex!=q.动画分享&&t.jsxs(y,'
 $pagerStart = 't.jsxs(y,{type:"左右",w:"90%",h:60,style:{flex:"0 0 0%",justifyContent:"center",alignItems:"center",gap:"10px",padding:"10px 0",visibility:n.length>0?"visible":"hidden"}'
-$views.table = Replace-Once $views.table $pagerStart ('isX98ProfileDevice()?(n.length&&r>1?t.jsx(X98Pager,{items:G(),page:d,total:r,seek:L,skip:U}):null):'+$pagerStart)
+$views.table = Replace-Once $views.table $pagerStart ('isX98ProfileDevice()?(r>1&&(x98Remote||n.length)?t.jsx(X98Pager,{items:G(),page:d,total:r,seek:L,skip:U}):null):'+$pagerStart)
 $bundle = Replace-Once $bundle 'd.jsx(h.Suspense,{fallback:d.jsx(d.Fragment,{}),children:d.jsx(gJ,{isOpen:i,' 'isX98ProfileDevice()?null:d.jsx(h.Suspense,{fallback:d.jsx(d.Fragment,{}),children:d.jsx(gJ,{isOpen:i,'
 
 # Keep the original macro editor commands, event model, recorder and shortcuts.
@@ -554,6 +567,10 @@ $bundle = $bundle.Replace('text:`${e.已选择} ${b.当前选中按键_多键.le
 # Keyboard tabs must not wait for a periodic refresh after an idle interval.
 $bundle = Replace-Once $bundle 'GQ=()=>{ze();const e=Fe()' 'GQ=()=>{ze();const redraw=PB(),e=Fe()'
 $bundle = Replace-Once $bundle 'b.current键盘设置页SubpageIndex=w,b.current磁轴设置SubpageIndex=0,b.reset_键盘状态_UI层()};return h.useEffect' 'b.current键盘设置页SubpageIndex=w,b.current磁轴设置SubpageIndex=0,b.reset_键盘状态_UI层();redraw()};return h.useEffect'
+# Keep preset bookkeeping in the existing RGB undo and redo snapshots.
+$bundle = $bundle.Replace('{currentIndex:this.currentIndex,totalFrames:JSON.parse(JSON.stringify(this.totalFrames))}', 'captureX98LightingHistory(this)')
+$bundle = $bundle.Replace('captureX98LightingHistory(this)),this.totalFrames=e.totalFrames,this.currentIndex=e.currentIndex', 'captureX98LightingHistory(this)),restoreX98LightingHistory(this,e)')
+$bundle = Replace-Once $bundle 'async clearCurrentFrame(){const e=this.totalFrames?.[this.currentIndex];e&&Array.isArray(e.allKey)' 'async clearCurrentFrame(){const e=this.totalFrames?.[this.currentIndex];x98GamePaintByFrame.delete(e);e&&Array.isArray(e.allKey)'
 $initialization = @'
 // One floating hint for named actions, including buttons inside scrollable menus.
 function x98PlaceHint(node,rect,preferred="top"){
@@ -699,6 +716,26 @@ function ProfileX98Language({disabled}){
             v.languageCode=code;
             document.documentElement.lang=code==="pt"?"pt-BR":code||"en";
         }})
+}
+function watchX98CommunityPage(state,request,isCurrent,apply){
+    state.x98PageStatus="loading";
+    request.then(rows=>{
+        if(!isCurrent())return;
+        apply(rows);
+        state.x98PageStatus="ready";
+    }).catch(()=>{
+        if(isCurrent())state.x98PageStatus="failed";
+    });
+}
+function X98CommunityPageState({page,status,retry}){
+    const pt=v.languageCode==="pt";
+    const message=status==="loading"?(pt?`Carregando página ${page}…`:`Loading page ${page}…`):
+        status==="failed"?(pt?`Não foi possível carregar a página ${page}.`:`Could not load page ${page}.`):
+        (pt?"Nenhuma publicação nesta página.":"No posts on this page.");
+    return d.jsxs("div",{className:"x98-community-page-state",children:[
+        d.jsx("span",{role:"status",children:message}),
+        status==="failed"&&d.jsx(ProfileX98Action,{size:"sm",onClick:retry,children:pt?"Tentar novamente":"Retry"})
+    ]});
 }
 function X98Pager({items,page,total,seek,skip}){
     const pt=v.languageCode==="pt",[entry,setEntry]=h.useState("");
@@ -1570,7 +1607,20 @@ const x98LightingTargetLabels={
     fa:["رنگ‌آمیزی بر اساس بازی","گروه‌های کلید","فلش‌ها","اعداد"],
     ar:["تلوين حسب اللعبة","مجموعات المفاتيح","الأسهم","الأرقام"]
 };
-async function paintX98LightKeys({codes,keys,editor,isCurrent}){
+// Track the colors under a game preset without adding fields to saved RGB frames.
+const x98GamePaintByFrame=new WeakMap();
+function captureX98LightingHistory(editor){
+    return {currentIndex:editor.currentIndex,totalFrames:JSON.parse(JSON.stringify(editor.totalFrames)),
+        gamePaint:editor.totalFrames.map(frame=>x98GamePaintByFrame.get(frame))};
+}
+function restoreX98LightingHistory(editor,snapshot){
+    editor.totalFrames=snapshot.totalFrames;
+    editor.currentIndex=snapshot.currentIndex;
+    snapshot.gamePaint?.forEach((paint,index)=>{
+        if(paint)x98GamePaintByFrame.set(editor.totalFrames[index],paint);
+    });
+}
+async function paintX98LightKeys({codes,keys,editor,isCurrent,replacePreset=false}){
     const selected=codes.filter(code=>keys[code]);
     if(!selected.length)return false;
     const color=editor.penColor;
@@ -1578,8 +1628,22 @@ async function paintX98LightKeys({codes,keys,editor,isCurrent}){
     if(!isCurrent())return false;
     if(!editor.totalFrames.length)await editor.addFrame();
     if(!isCurrent())return false;
-    if(!editor.totalFrames[editor.currentIndex])throw new Error("RGB frame unavailable");
-    for(const code of selected)keys[code].keyColor=color;
+    const frame=editor.totalFrames[editor.currentIndex];
+    if(!frame)throw new Error("RGB frame unavailable");
+    const previous=x98GamePaintByFrame.get(frame);
+    if(replacePreset&&previous){
+        for(const [code,{original,applied}] of previous){
+            if(keys[code]?.keyColor===applied)keys[code].keyColor=original;
+        }
+    }
+    const next=replacePreset?new Map():new Map(previous);
+    for(const code of selected){
+        if(replacePreset)next.set(code,{original:keys[code].keyColor,applied:color});
+        else next.delete(code);
+        keys[code].keyColor=color;
+    }
+    if(next.size)x98GamePaintByFrame.set(frame,next);
+    else x98GamePaintByFrame.delete(frame);
     await editor.syncKeyboardColorsToCurrentFrame();
     return true;
 }
@@ -1606,13 +1670,14 @@ function ProfileX98LightTargets(){
     const device=v.getCurrentDevice();
     const ready=Boolean(device?.isOnline&&!device.其他设置?.省电模式是否开启&&
         !editor.isPlayingPreview&&Object.keys(b.keyboardState?.keys??{}).length);
-    async function paint(name,codes){
+    async function paint(name,codes,replacePreset=false){
         if(busy||!ready)return;
         setBusy(true);
         setStatus("");
         try{
             const keys=b.keyboardState.keys;
-            const applied=await paintX98LightKeys({codes,keys,editor,isCurrent:()=>v.getCurrentDevice()===device&&b.keyboardState.keys===keys});
+            const applied=await paintX98LightKeys({codes,keys,editor,replacePreset,
+                isCurrent:()=>v.getCurrentDevice()===device&&b.keyboardState.keys===keys&&b.state_lightCustomizationPage===editor});
             if(applied)setStatus(pt?"Prévia atualizada · "+name:"Preview updated · "+name);
         }catch{
             setStatus(pt?"Não foi possível pintar a seleção.":"Could not paint the selection.");
@@ -1622,8 +1687,8 @@ function ProfileX98LightTargets(){
     return d.jsxs("div",{className:"x98-light-targets",children:[
         d.jsx("span",{className:"x98-light-target-label",children:heading}),
         ...x98GameLighting.map(({name,keys})=>d.jsx(ProfileX98Action,{size:"sm",disabled:busy||!ready,"data-game-preset":name,
-            "data-x98-tip":pt?"Pinta as teclas de "+name+" com a cor atual.":"Paint "+name+" keys with the current color.",
-            onClick:()=>void paint(name,keys),children:name},name)),
+            "data-x98-tip":pt?"Substitui o preset anterior pelas teclas de "+name+" na cor atual.":"Replace the previous preset with "+name+" keys in the current color.",
+            onClick:()=>void paint(name,keys,true),children:name},name)),
         d.jsxs("details",{className:"x98-light-groups",ref:groupMenu,onToggle:event=>setGroupsOpen(event.currentTarget.open),onKeyDown:event=>{
             if(event.key!=="Escape"||!event.currentTarget.open)return;
             event.preventDefault();
@@ -2023,7 +2088,7 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
+export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
 export{
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization

@@ -12,6 +12,55 @@ const context = vm.createContext({});
 vm.runInContext(installer.slice(start, end), context);
 const presets = vm.runInContext('x98GameLighting', context);
 const paint = vm.runInContext('paintX98LightKeys', context);
+const captureHistory = vm.runInContext('captureX98LightingHistory', context);
+const restoreHistory = vm.runInContext('restoreX98LightingHistory', context);
+
+async function verifyPresetReplacement() {
+    const keys = Object.fromEntries([...new Set(['F12', ...presets.flatMap(preset => [...preset.keys])])]
+        .map(code => [code, { keyColor: 0 }]));
+    keys.Digit5.keyColor = 0x112233;
+    keys.F12.keyColor = 0x445566;
+    const editor = {
+        penColor: 0xffd634,
+        totalFrames: [{ colors: {} }, { colors: {} }],
+        currentIndex: 0,
+        undoList: [],
+        addUndoList() { this.undoList.push(captureHistory(this)); },
+        syncKeyboardColorsToCurrentFrame() {
+            this.totalFrames[this.currentIndex].colors = Object.fromEntries(
+                Object.entries(keys).map(([code, key]) => [code, key.keyColor]));
+        }
+    };
+    const paintGame = (name) => paint({codes: presets.find(preset => preset.name === name).keys,
+        keys, editor, isCurrent: () => true, replacePreset: true});
+    const otherFrame = editor.totalFrames[1];
+
+    await paintGame('CS2');
+    assert.equal(keys.Digit5.keyColor, 0xffd634);
+    editor.penColor = 0x123456;
+    await paintGame('Valorant');
+    assert.equal(keys.Digit5.keyColor, 0x112233, 'restore the original color of a CS2-only key');
+    assert.equal(keys.KeyC.keyColor, 0x123456, 'paint a Valorant-only key');
+    assert.equal(keys.KeyW.keyColor, 0x123456, 'recolor a key shared by both games');
+    assert.equal(keys.F12.keyColor, 0x445566, 'preserve a key outside both presets');
+    assert.deepEqual(otherFrame.colors, {}, 'only paint the selected frame');
+
+    const redo = captureHistory(editor);
+    restoreHistory(editor, editor.undoList.pop());
+    for (const [code, rgb] of Object.entries(editor.totalFrames[editor.currentIndex].colors)) keys[code].keyColor = rgb;
+    await paintGame('LoL');
+    assert.equal(keys.KeyG.keyColor, 0, 'remove CS2-only color after undo');
+    restoreHistory(editor, redo);
+    for (const [code, rgb] of Object.entries(editor.totalFrames[editor.currentIndex].colors)) keys[code].keyColor = rgb;
+    keys.KeyC.keyColor = 0x876543;
+    await paint({codes: ['KeyX'], keys, editor, isCurrent: () => true});
+    await paintGame('LoL');
+    assert.equal(keys.KeyC.keyColor, 0x876543, 'keep manual painting applied after the last preset');
+    assert.equal(keys.KeyX.keyColor, 0x123456, 'keep an explicit group paint, even in the same color');
+    assert.equal(keys.KeyG.keyColor, 0, 'remove Valorant-only color after redo');
+    await paintGame('Valorant');
+    assert.equal(keys.Digit7.keyColor, 0, 'keep replacing presets during repeated changes');
+}
 
 (async () => {
     assert.deepEqual(Array.from(presets, item => item.name),
@@ -39,7 +88,8 @@ const paint = vm.runInContext('paintX98LightKeys', context);
         assert.deepEqual(actions, ['undo']);
         assert.equal(keys[codes[0]].keyColor, 0);
     }
-    console.log('PASS six game presets, palette color, undo, preview only, and stale device guard');
+    await verifyPresetReplacement();
+    console.log('PASS game preset replacement, per-frame colors, manual paint, undo/redo, and stale device guard');
 })().catch(error => {
     console.error(error);
     process.exitCode = 1;

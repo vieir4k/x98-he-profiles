@@ -1079,6 +1079,17 @@ body { background:#131416; }
 #app .x98-community-filter:enabled:hover { background:#37383e; color:white; }
 #app .x98-community-filter[aria-pressed=true] { background:#3a331d; color:var(--x98-yellow); }
 #app .x98-shell div:has(>button.x98-community-filter) { gap:6px !important; }
+#app .x98-community-page-state {
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:10px;
+  min-height:140px;
+  height:100%;
+  padding:12px;
+  color:var(--muted-foreground, #c9c9cc);
+  text-align:center;
+}
 
 
 #app .attackshark-slots .x98-files-menu[hidden],
