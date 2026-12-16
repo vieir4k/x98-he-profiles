@@ -90,7 +90,7 @@ Revisão somente leitura do diff da branch, com conferência pontual das linhas 
 
 ## Retomada no PC
 
-A referência remota recebida foi `1f575ad`. A build corrigida desse commit produziu SHA-256 `A416893C177C6B1C7AC210F164D8519AFC961C44EF6CF0C27AC63D47C0624A33`. Uma cópia isolada da 1.2.6 aceitou a instalação com permissões normais. Remoção, retorno à 1.2.6 e reinstalação passaram com os 14 arquivos conferidos a cada transição. A instalação habitual, a abertura da janela do instalador e a confirmação integrada da versão no PC continuam pendentes nesta etapa.
+A referência remota recebida foi `1f575ad`. A build corrigida desse commit produziu SHA-256 `A416893C177C6B1C7AC210F164D8519AFC961C44EF6CF0C27AC63D47C0624A33`. Uma cópia isolada da 1.2.6 aceitou a instalação com permissões normais. Remoção, retorno à 1.2.6 e reinstalação passaram com os 14 arquivos conferidos a cada transição. A janela do instalador abriu e apresentou a ação de instalação. A aplicação desse pacote à instalação habitual continua pendente.
 
 A atualização de leitura sem reabrir pediu uma nova captura delimitada. Com as regras USB ativas e o auxiliar fechado, o coletor completou 319 consultas. A mesma instância do renderer passou da revisão 0 à 1 em aproximadamente 23 segundos e conferiu as 16 matrizes dos quatro slots, cinco teclas com Rapid Trigger no slot 1 e os parâmetros do efeito RGB. A simulação anterior também comprovou a troca para valores diferentes no mesmo processo. As evidências brutas permanecem locais. [Procedimento](../../tools/read-only/README.md)
 
