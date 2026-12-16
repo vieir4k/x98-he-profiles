@@ -37,14 +37,14 @@ Nas duas versões, foram feitas 30 seleções de prévia e 30 reconstruções de
 
 Não houve aumento sustentado na amostra pequena. O máximo de seleção aumentou 8,9 ms e o primeiro acesso continua variável. Os dois CSV acompanham a candidata. Tempo físico USB, CPU do Electron em bandeja, memória e inicialização com o teclado conectado dependem da homologação.
 
-Passaram 10 suítes JavaScript, o teste de transação do instalador e o teste integral de instalação via EXE numa cópia do driver. Os roteiros de browser também exercitaram Perfis, toque, movimento reduzido, backup vazio, reset simulado de slot, A/B magnético, revisão de macros, RGB individual e a tabela da Comunidade.
+Passaram as 12 suítes JavaScript (contagem por descoberta em 16/12/2026), o teste de transação do instalador e o teste integral de instalação via EXE numa cópia do driver. Os roteiros de browser também exercitaram Perfis, toque, movimento reduzido, backup vazio, reset simulado de slot, A/B magnético, revisão de macros, RGB individual e a tabela da Comunidade.
 
 ## Riscos que permanecem
 
 - A transação local reserva espaço para os dados anteriores antes de iniciar. Um backup grande em armazenamento cheio pode ser recusado com os dados atuais preservados. A resistência a desligamento abrupto depende da persistência oferecida pelo Electron e pelo Windows.
 - O patch continua integrado a uma revisão específica do JavaScript OEM. A candidata aceita o conjunto original 3.1.12, a 1.2.6 auditada e sua própria versão. Builds OEM desconhecidos exigem novo contrato, em vez de tentar aplicar o patch parcialmente.
 - O comprovante cobre as operações de aplicação, RGB seletivo e restauração de slot em **Perfis**. Os editores nativos do fabricante têm caminhos próprios. RGB indisponível, confirmação de matriz incompleta ou troca física durante a operação mantêm a homologação necessária.
-- A compilação idêntica foi demonstrada no mesmo Windows. O workflow foi configurado localmente. Runner remoto, diferenças entre ambientes e assinatura do EXE ainda precisam ser avaliados. O CI público usa apenas dados sanitizados. O teste completo requer uma cópia OEM autorizada e local.
-- A candidata foi gerada e testada em cópias isoladas. A configuração física e o produto instalado na máquina continuam como referência 1.2.6. O backup privado, o snapshot de dados e os binários OEM ficam fora do checkout e dos artefatos de distribuição.
+- A compilação idêntica foi demonstrada no mesmo Windows. O workflow rodou verde em runner Windows limpo do GitHub nos 7 commits da branch, incluindo duas compilações do instalador com SHA-256 idêntico (run do HEAD b518d02: actions/runs/49910036033). Assinatura do EXE ainda precisa ser avaliada. O CI público usa apenas dados sanitizados. O teste completo requer uma cópia OEM autorizada e local.
+- A candidata foi gerada e testada em cópias isoladas. A candidata foi instalada no PC e conferida arquivo a arquivo, mas com a build anterior à correção do PowerShell 5.1; a 1.2.6 continua a referência de retorno. O backup privado, o snapshot de dados e os binários OEM ficam fora do checkout e dos artefatos de distribuição.
 
 Veja o [procedimento de homologação e rollback](HOMOLOGACAO-E-ROLLBACK.md) e o [roadmap atualizado](ROADMAP.md).
