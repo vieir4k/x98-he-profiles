@@ -1,40 +1,70 @@
 param(
-    [string]$Version = '1.1.1',
-    [string]$OutputPath = (Join-Path $PSScriptRoot '..\dist\X98-HE-Profiles-Setup.exe')
+    [string]$OutputPath,
+    [string]$CompilerPackage
 )
-
 $ErrorActionPreference = 'Stop'
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use a three-part version, for example 1.1.0.' }
-
-$framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319'
-$compiler = Join-Path $framework 'csc.exe'
-if (!(Test-Path -LiteralPath $compiler)) { throw 'The Windows .NET Framework C# compiler was not found.' }
-
 $source = Split-Path $PSScriptRoot -Parent
+$release = Import-PowerShellDataFile -LiteralPath (Join-Path $source 'Release.psd1')
+if ($release.Version -notmatch '^\d+\.\d+\.\d+$' -or $release.Channel -notmatch '^rc\.\d+$') {
+    throw 'Versão candidata inválida em Release.psd1.'
+}
+$label = "$($release.Version)-$($release.Channel)"
+if (!$OutputPath) { $OutputPath = Join-Path $source "dist/X98-HE-Setup-$label.exe" }
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($output))
 $staging = Join-Path ([IO.Path]::GetTempPath()) ('x98-build-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($staging)
 try {
+    if (!$CompilerPackage) {
+        $package = 'microsoft.net.compilers.toolset'
+        $version = $release.CompilerVersion
+        $CompilerPackage = Join-Path $staging 'compiler.nupkg'
+        Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/$package/$version/$package.$version.nupkg" -OutFile $CompilerPackage -TimeoutSec 60
+    }
+    if ((Get-FileHash -LiteralPath $CompilerPackage -Algorithm SHA256).Hash -ne $release.CompilerPackageSha256) {
+        throw 'O pacote do compilador diverge do SHA-256 fixado em Release.psd1.'
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($CompilerPackage,(Join-Path $staging 'toolset'))
+    $compiler = Join-Path $staging 'toolset/tasks/net472/csc.exe'
+    $framework = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319'
+    $references = 'mscorlib.dll','System.dll','System.Core.dll','System.Windows.Forms.dll','System.Drawing.dll'
+    foreach ($reference in $references) {
+        if (!(Test-Path -LiteralPath (Join-Path $framework $reference))) { throw 'Instale o .NET Framework 4.8 para compilar.' }
+    }
+
+    $payload = 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css'
     $versionFile = Join-Path $staging 'Version.cs'
-    [IO.File]::WriteAllText($versionFile, @"
-[assembly: System.Reflection.AssemblyFileVersion("$Version.0")]
-[assembly: System.Reflection.AssemblyVersion("$Version.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("$Version")]
-"@)
-    $arguments = @(
-        '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/codepage:65001'
-        '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll'
-        "/win32manifest:$PSScriptRoot\Setup.manifest", "/out:$output"
-        "$PSScriptRoot\Setup.cs", $versionFile
-    )
-    foreach ($file in 'Instalar-Perfis.ps1', 'perfis.mjs', 'interface.css') {
-        $arguments += "/resource:$(Join-Path $source $file),$file"
+    $manifest = Join-Path $staging 'Patch-SHA256.psd1'
+    $utf8 = New-Object Text.UTF8Encoding($true)
+    [IO.File]::WriteAllText($versionFile,@"
+[assembly: System.Reflection.AssemblyFileVersion("$($release.Version).0")]
+[assembly: System.Reflection.AssemblyVersion("$($release.Version).0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("$label")]
+"@,$utf8)
+    $manifestLines = @(foreach ($file in $payload) {
+        $target=Join-Path $staging $file
+        Copy-Item -LiteralPath (Join-Path $source $file) -Destination $target
+        $content=[IO.File]::ReadAllText($target).Replace([string][char]13+[char]10,[string][char]10).Replace([string][char]10,[string][char]13+[char]10)
+        $payloadEncoding=New-Object Text.UTF8Encoding(($file.EndsWith('.ps1') -or $file.EndsWith('.psd1')))
+        [IO.File]::WriteAllText($target,$content,$payloadEncoding)
+        "    '$file' = '$((Get-FileHash -LiteralPath $target).Hash)'"
+    })
+    [IO.File]::WriteAllText($manifest,("@{"+[char]10+($manifestLines -join [char]10)+[char]10+"}"+[char]10),$utf8)
+
+    $compiled = Join-Path $staging 'X98-HE-Setup.exe'
+    $arguments = @('/nologo','/noconfig','/nostdlib+','/deterministic+','/debug-','/optimize+','/target:winexe','/platform:anycpu','/codepage:65001',
+        "/pathmap:$staging=/_build,$source=/_source","/win32manifest:$PSScriptRoot\Setup.manifest","/out:$compiled",
+        "$PSScriptRoot\Setup.cs",$versionFile)
+    foreach($reference in $references) { $arguments += "/reference:$(Join-Path $framework $reference)" }
+    foreach($file in @($payload)+@('Patch-SHA256.psd1')) {
+        $arguments += "/resource:$(Join-Path $staging $file),$file"
     }
     & $compiler @arguments
-    if ($LASTEXITCODE -ne 0) { throw 'Failed to build the setup executable.' }
+    if ($LASTEXITCODE -ne 0) { throw 'A compilação do instalador falhou.' }
+    Copy-Item -LiteralPath $compiled -Destination $output -Force
+    [IO.File]::WriteAllText($output+'.sha256',((Get-FileHash -LiteralPath $output).Hash+"  "+[IO.Path]::GetFileName($output)+[char]10))
     $output
 } finally {
-    Remove-Item -LiteralPath $versionFile -Force -ErrorAction SilentlyContinue
-    [IO.Directory]::Delete($staging)
+    [IO.Directory]::Delete($staging,$true)
 }

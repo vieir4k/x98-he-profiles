@@ -32,10 +32,10 @@ internal sealed class Setup : Form
     {
         if (args.Length != 0)
         {
-            if (args.Length != 2 || (args[0] != "--install" && args[0] != "--restore")) return 2;
+            if (args.Length != 2 || (args[0] != "--install" && args[0] != "--restore" && args[0] != "--recover")) return 2;
             try
             {
-                ApplyPatch(args[1], args[0] == "--restore");
+                ApplyPatch(args[1], args[0] == "--restore", args[0] == "--recover");
                 return 0;
             }
             catch (Exception error)
@@ -141,7 +141,7 @@ internal sealed class Setup : Form
         }
     }
 
-    private static void ApplyPatch(string appRoot, bool removing)
+    private static void ApplyPatch(string appRoot, bool removing, bool recovering = false)
     {
         var target = Path.GetFullPath(appRoot.Trim());
         if (!File.Exists(Path.Combine(target, "dist", "index.html")))
@@ -161,36 +161,34 @@ internal sealed class Setup : Form
                 if (!gate.WaitOne(0)) throw new InvalidOperationException("Já existe uma instalação do X98 HE Profiles em andamento.");
             }
             catch (AbandonedMutexException) { }
-            try { RunPatch(target, removing); }
+            try { RunPatch(target, removing, recovering); }
             finally { gate.ReleaseMutex(); }
         }
     }
 
-    private static void RunPatch(string target, bool removing)
+    private static void RunPatch(string target, bool removing, bool recovering)
     {
         var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "x98-setup-" + Guid.NewGuid().ToString("N")));
         try
         {
-            foreach (var file in new[] { PatchScript, "perfis.mjs", "interface.css" })
+            foreach (var file in new[] { PatchScript, "Driver-Transaction.ps1", "Release.psd1", "perfis.mjs", "interface.css", "Patch-SHA256.psd1" })
             {
                 var path = Path.Combine(directory.FullName, file);
                 using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(file))
                 using (var output = File.Create(path)) resource.CopyTo(output);
-                if (file == PatchScript)
-                {
-                    // Windows PowerShell 5.1 uses the system code page for scripts without a BOM.
-                    File.WriteAllText(path, File.ReadAllText(path), new System.Text.UTF8Encoding(true));
-                }
             }
 
             var executable = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
             var arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
                 Path.Combine(directory.FullName, PatchScript) + "\" -AppRoot \"" + target.TrimEnd('\\') + "\"" +
-                (removing ? " -Remover" : "");
-            using (var result = Process.Start(new ProcessStartInfo(executable, arguments)
+                (removing ? " -Remover" : recovering ? " -Recuperar" : "");
+            var startInfo = new ProcessStartInfo(executable, arguments)
             {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
-            }))
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+            startInfo.EnvironmentVariables["PSModulePath"] = Path.Combine(Path.GetDirectoryName(executable), "Modules");
+            using (var result = Process.Start(startInfo))
             {
                 var details = result.StandardError.ReadToEnd();
                 result.WaitForExit();

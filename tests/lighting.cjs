@@ -62,6 +62,155 @@ async function verifyPresetReplacement() {
     assert.equal(keys.Digit7.keyColor, 0, 'keep replacing presets during repeated changes');
 }
 
+async function verifySlotLighting() {
+    const effect = { type:'LightUserPicture', bright:4, speed:2, rgb:0, dazzle:false, option:0 };
+    const color = rgb => [{ hid:4, index:0, rgb }];
+    const device = {
+        isOnline:true,
+        deviceType:{ id:2964, connect:'usb', lightLayout:{ types:[effect] } },
+        light:{ lightType:effect.type }, KB改键设置:{ 当前按键层:0 },
+        恢复默认状态事件:'none_调用结束', 读取设备状态事件:'none_调用结束'
+    };
+    let physicalSlot = 0, actual = effect, picture = color(0xff0000), rejected = false;
+    const storage = new Map(), events = new Map(), errors = [];
+    const app = { getCurrentDevice:() => device };
+    const window = {
+        addEventListener:(event, action) => events.set(event, action),
+        dispatchEvent:event => events.get(event.type)?.(event)
+    };
+    class CustomEvent {
+        constructor(type, { detail }) { Object.assign(this, { type, detail }); }
+    }
+    const localStorage = {
+        getItem:key => storage.get(key) ?? null,
+        setItem:(key, value) => storage.set(key, value),
+        removeItem:key => storage.delete(key)
+    };
+    const source = installer.slice(installer.indexOf('function requestX98Lighting('), installer.indexOf('function ProfileX98Device('));
+    const api = Function('v', 'window', 'localStorage', 'CustomEvent', 'xe', `
+        const x98LightingRequests=new WeakMap(),x98SnapshotRequests=new WeakMap(),x98RestoreRequests=new WeakMap();
+        ${source}
+        return { trackX98Reset, notifyX98Profile, syncX98SlotLighting, rememberX98SlotLighting, readX98SlotLighting, requestX98Lighting, processX98Lighting };
+    `)(app, window, localStorage, CustomEvent, { error:message => errors.push(message) });
+    const driver = {
+        dj:device, prevLight:effect,
+        async getLight() { this.prevLight = actual; device.light.lightType = actual.type; },
+        async ___checkChanges(_, __, update) { await update(); },
+        dev:{
+            FEA_CMD_GET_USERPIC:8,
+            commonMsg:async () => new Uint8Array(64),
+            getCurrentProfile:async () => physicalSlot,
+            getLightSetting:async () => ({ ...actual }),
+            async getLightPic() {
+                for (let packet = 0; packet < 6; packet++) await this.commonMsg([8]);
+                return picture;
+            },
+            setLightPic:async values => { picture = values; return true; },
+            setLightSetting:async value => { if (rejected) return false; actual = value; return true; }
+        }
+    };
+    async function switchTo(index) {
+        physicalSlot = device.KB改键设置.当前按键层 = index;
+        api.notifyX98Profile(device, index);
+        await api.syncX98SlotLighting(driver);
+    }
+    async function setLighting(index, lighting) {
+        const result = api.requestX98Lighting(device, index, lighting);
+        await api.processX98Lighting(driver);
+        return result;
+    }
+
+    await switchTo(0);
+    assert.ok(api.readX98SlotLighting().every(slot => slot.picture[0].rgb === 0xff0000));
+    await switchTo(1);
+    picture = color(0x0000ff);
+    await api.rememberX98SlotLighting(driver, 1);
+    await switchTo(0);
+    assert.deepEqual(picture, color(0xff0000));
+    await switchTo(1);
+    assert.deepEqual(picture, color(0x0000ff));
+
+    const off = { ...effect, type:'LightOff' };
+    physicalSlot = 0;
+    await assert.rejects(setLighting(1, off), /slot ativo mudou/);
+    physicalSlot = 1;
+    rejected = true;
+    await assert.rejects(setLighting(1, off), /recusou/);
+    assert.deepEqual(api.readX98SlotLighting()[1].picture, color(0x0000ff));
+    rejected = false;
+    await setLighting(1, off);
+    await switchTo(0);
+    assert.equal(device.light.lightType, effect.type);
+    await switchTo(1);
+    assert.equal(device.light.lightType, 'LightOff');
+    assert.equal(errors.length, 0);
+    window.dispatchEvent(new CustomEvent('attackshark-x98he-reset', { detail:device }));
+    assert.deepEqual(api.readX98SlotLighting(), [null, null, null, null]);
+    device.deviceType.version={usb:1280};
+    const reset=async(sent,ok)=>{
+        driver.dev.reset=async flag=>{assert.equal(flag,sent);return ok};
+        await api.trackX98Reset(driver,sent);
+        window.dispatchEvent(new CustomEvent('attackshark-x98he-reset',{detail:device}));
+        await switchTo(0);
+    };
+    const key="x98-factory-light-2964";
+    await reset(false,true);
+    await reset(true,false);
+    assert.equal(storage.has(key),false);
+    actual={type:'LightWave',bright:4,speed:2,rgb:0xffffff,dazzle:true,option:0};
+    await reset(true,true);
+    assert.equal(JSON.parse(storage.get(key)).firmware,1280);
+    assert.deepEqual(JSON.parse(storage.get(key)).lighting,actual);
+    storage.set('attackshark-x98he-slot-lighting-v1',JSON.stringify([effect,null,null,null]));
+    await setLighting(0,off);
+    assert.deepEqual(api.readX98SlotLighting().slice(1),[null,null,null]);
+}
+
+async function verifyPublishedLighting() {
+    const source = installer.slice(installer.indexOf('async function publishX98Profile('), installer.indexOf('function startX98Shell('));
+    let uploaded;
+    const device = { id:2964, company:'AttackShark', displayName:'X98 HE', name:'X98 HE' };
+    const app = { currentUser:{}, getCurrentDevice:() => ({ deviceType:device }), getCurrentCompany:() => device.company };
+    const transport = {
+        idToWidthAndHeight:() => ({ width:100, height:50 }),
+        shareBitImage:async (...args) => { uploaded = JSON.parse(args.at(-1)); return { errCode:0 }; }
+    };
+    const publish = Function('v', 'At', 'b_', 'Sr', 'w0', 'Xi', `${source};return publishX98Profile`)(
+        app, transport, { encodeAndCompressConfig:JSON.stringify }, device.company, type => type, { config:'config' }
+    );
+    const lighting = { type:'LightUserPicture', picture:[{ hid:4, index:0, rgb:0xff0000 }] };
+    await publish({ name:'Perfil com RGB', lighting });
+    assert.deepEqual(uploaded.lighting, lighting);
+    await publish({ name:'Perfil antigo' });
+    assert.equal(uploaded.lighting, undefined);
+}
+
+function verifyLightingControls() {
+    const start = installer.indexOf('function ProfileX98LightParameters(');
+    const end = installer.indexOf('function mountX98Picker(', start);
+    const node = (type, props) => ({type, props});
+    const picker = Symbol('picker');
+    const render = Function('h', 'd', 'v', 'X98Picker',
+        installer.slice(start, end) + ';return ProfileX98LightParameters')(
+        {useReducer:() => [0, () => {}], useId:() => 'light'},
+        {jsx:node, jsxs:node}, {languageCode:'pt'}, picker
+    );
+    const data = {亮度_max:4, 亮度_value:2, 速度_max:0, 速度_value:0, option_value:0, option_arr:['Padrão 1', '', 'Padrão 3']};
+    const [brightness, speed, variation] = render({data, labels:{}, disabled:false}).props.children;
+    const range = brightness.props.children[1].props;
+    assert.equal(range.id, 'light-bright');
+    assert.equal(brightness.props.children[0].props.children[0].props.htmlFor, range.id);
+    range.onChange({currentTarget:{value:'3'}});
+    assert.equal(data.亮度_value, 3);
+    assert.equal(speed.props.children[1].props.disabled, true);
+    const control = variation.props.children[1];
+    assert.equal(control.type, picker);
+    assert.deepEqual(control.props.items.map(item => item.value), [0, 2]);
+    control.props.onSelect(2);
+    assert.equal(data.option_value, 2);
+    assert.equal(render({data, labels:{}, disabled:true}).props.children[2].props.children[1].props.disabled, true);
+}
+
 (async () => {
     assert.deepEqual(Array.from(presets, item => item.name),
         ['CS2', 'LoL', 'Valorant', 'Rainbow Six Siege', 'Apex Legends', 'Dota 2']);
@@ -89,7 +238,10 @@ async function verifyPresetReplacement() {
         assert.equal(keys[codes[0]].keyColor, 0);
     }
     await verifyPresetReplacement();
-    console.log('PASS game preset replacement, per-frame colors, manual paint, undo/redo, and stale device guard');
+    await verifySlotLighting();
+    await verifyPublishedLighting();
+    verifyLightingControls();
+    console.log('PASS game presets, separate slot lighting, per-key restoration, reset, publication payload and lighting controls');
 })().catch(error => {
     console.error(error);
     process.exitCode = 1;

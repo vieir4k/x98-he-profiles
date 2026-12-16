@@ -1,9 +1,29 @@
 ﻿param(
     [string]$AppRoot = (Join-Path $env:LOCALAPPDATA 'Programs\Attack Shark Driver v4\resources\app'),
-    [switch]$Remover
+    [switch]$Remover,
+    [switch]$Recuperar
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+Import-Module -Name (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
+Import-Module -Name (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Management/Microsoft.PowerShell.Management.psd1') -ErrorAction Stop
+$AppRoot = [IO.Path]::GetFullPath($AppRoot)
+$release = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Release.psd1')
+$releaseDisplay = "$($release.Version)-$($release.Channel)"
+$encode = New-Object System.Text.UTF8Encoding($false)
+. (Join-Path $PSScriptRoot 'Driver-Transaction.ps1')
+$packageManifest = Join-Path $PSScriptRoot 'Patch-SHA256.psd1'
+if (Test-Path -LiteralPath $packageManifest) {
+    $expectedPackage = Import-PowerShellDataFile -LiteralPath $packageManifest
+    foreach ($file in 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css') {
+        if (!$expectedPackage.ContainsKey($file) -or (Get-X98Hash (Join-Path $PSScriptRoot $file)) -ne $expectedPackage[$file]) {
+            throw "O pacote de instalação está incompleto ou foi alterado: $file."
+        }
+    }
+}
+if ($Remover -and $Recuperar) { throw 'Escolha remover ou recuperar a instalação interrompida.' }
+
 $indexPath = Join-Path $AppRoot 'dist\index.html'
 $bundlePath = Join-Path $AppRoot 'dist\js\index.b078bf5f.js'
 $fnPath = Join-Path $AppRoot 'dist\js\67e4ec02.js'
@@ -34,8 +54,15 @@ $keyboardRtHash = '5022CC2E70FB0C4AF00A386C569286BE8F52CB573FC44AD94CDB61BC912AA
 $encoding = New-Object System.Text.UTF8Encoding($false)
 
 function Assert-Hash([string]$Path, [string]$Hash) {
-    if (!(Test-Path -LiteralPath $Path) -or (Get-FileHash -LiteralPath $Path).Hash -ne $Hash) {
-        throw "Arquivo original inesperado: $Path. Esta extensao usa o Driver v4 3.1.12."
+    $actual = $null
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        $reader = [IO.File]::OpenRead($Path)
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $actual = [BitConverter]::ToString($sha.ComputeHash($reader)).Replace('-', '') }
+        finally { $sha.Dispose(); $reader.Dispose() }
+    }
+    if ($actual -ne $Hash) {
+        throw "Arquivo original inesperado: $Path. Driver esperado: $($release.DriverVersion)."
     }
 }
 
@@ -47,65 +74,64 @@ function Replace-Once([string]$Content, [string]$Pattern, [string]$Replacement) 
     return $Content.Substring(0, $first) + $Replacement + $Content.Substring($first + $Pattern.Length)
 }
 
-$index = [IO.File]::ReadAllText($indexPath)
-$bundle = [IO.File]::ReadAllText($bundlePath)
-$installed = $bundle.Contains('profileX98LocalLabel') -and
-    ($index.Contains('perfis-x98he.mjs') -or $bundle.Contains('function ProfileX98Page()'))
-
-# These pages are loaded lazily by the driver. Always patch verified originals.
 $pages = @(
     @{Key='account';File='671fea15.js';Hash='0572F1363A2090CFD4CE0A5DC5D6D77E88BEDBE0FE022311BFD0173A576DFE15'},
     @{Key='settings';File='5d887ed4.js';Hash='3481BE636E66628B7FCA10AFCD569532AA7901BFAD42CD0BE70700C03F557034'},
     @{Key='macro';File='68996278.js';Hash='7584C604A8D4C83D1F1B146C81B40AF4165800C20FCA370DD8C7E81B2A5EB433'},
     @{Key='table';File='e46f8f92.js';Hash='730DB52B0656E7984579B2B5FEB2A159683D13C760962757D72497E6606F73D8'}
 )
+$base = [ordered]@{
+    'index.html' = $indexHash
+    'js/index.b078bf5f.js' = $bundleHash
+    'js/67e4ec02.js' = $fnHash
+    'js/dbafaf46.js' = $keyboardHash
+    'js/9a7b8830.js' = $lightingHash
+    'js/d55224a4.js' = $communityHash
+    'js/3ce44458.js' = $geometryHash
+    'js/4bd6fab6.js' = $keyboardRtHash
+}
+foreach ($page in $pages) {
+    $page.Path = Join-Path $AppRoot ('dist/js/' + $page.File)
+    $page.Original = Join-Path $backupPath $page.File
+    $base.Add(('js/' + $page.File),$page.Hash)
+}
+$targets = [ordered]@{}
+foreach ($relative in $base.Keys) { $targets.Add($relative,(Join-Path $AppRoot ('dist/' + $relative))) }
+$targets.Add('js/perfis-x98he.mjs',$featurePath)
+$targets.Add('assets/perfis-x98he.css',$stylePath)
+foreach ($path in @($AppRoot,(Join-Path $AppRoot 'dist'),(Join-Path $AppRoot 'dist/js'),(Join-Path $AppRoot 'dist/assets'),$backupPath) + @($targets.Values)) {
+    Assert-X98NoLink $path
+}
+$parent = Split-Path -Parent (Split-Path -Parent $AppRoot)
+if ((Test-Path -LiteralPath (Join-Path $parent 'Attack Shark Driver v4.exe')) -and
+    (Get-Process -Name 'Attack Shark Driver v4' -ErrorAction SilentlyContinue)) {
+    throw 'Feche o Attack Shark Driver pela bandeja antes de alterar a instalação.'
+}
+
+$mutexSha = [Security.Cryptography.SHA256]::Create()
+try { $lockName = [Convert]::ToBase64String($mutexSha.ComputeHash([Text.Encoding]::UTF8.GetBytes($AppRoot.TrimEnd([char]92).ToUpperInvariant()))).Replace('/','_') }
+finally { $mutexSha.Dispose() }
+$guard = New-Object Threading.Mutex($false,('Local\X98Patch-'+$lockName))
+$ownsGuard = $false
+try {
+try { $ownsGuard = $guard.WaitOne(0) } catch [Threading.AbandonedMutexException] { $ownsGuard = $true }
+if (!$ownsGuard) { throw 'Outra instalação deste driver está em andamento.' }
+$metaPath = Join-Path $AppRoot 'APPVersion.json'
+if (Test-Path -LiteralPath $metaPath) {
+    Assert-X98NoLink $metaPath
+    $metadata = Get-Content -LiteralPath $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($metadata.APPVersion -ne $release.DriverVersion) { throw "Driver esperado: $($release.DriverVersion)." }
+}
+$pending = Join-Path $AppRoot 'x98-patch-pending'
+Restore-X98PatchTransaction $targets $pending
+if ($Recuperar) { return }
+
 $views = @{}
 foreach ($page in $pages) {
-    $page.Path = Join-Path $AppRoot ('dist\js\' + $page.File)
-    $page.Original = Join-Path $backupPath $page.File
-    $source = if (Test-Path -LiteralPath $page.Original) { $page.Original } elseif ($Remover) { continue } else { $page.Path }
+    $source = if (Test-Path -LiteralPath $page.Original) { $page.Original } else { $page.Path }
     Assert-Hash $source $page.Hash
     $views[$page.Key] = [IO.File]::ReadAllText($source)
 }
-if ($Remover) {
-    Assert-Hash $originalIndex $indexHash
-    Assert-Hash $originalBundle $bundleHash
-    if (!$installed) { throw 'A extensao nao foi encontrada nesses arquivos.' }
-    if (Test-Path -LiteralPath $originalFn) {
-        Assert-Hash $originalFn $fnHash
-        Copy-Item -LiteralPath $originalFn -Destination $fnPath -Force
-    }
-    if (Test-Path -LiteralPath $originalKeyboard) {
-        Assert-Hash $originalKeyboard $keyboardHash
-        Copy-Item -LiteralPath $originalKeyboard -Destination $keyboardPath -Force
-    }
-    if (Test-Path -LiteralPath $originalLighting) {
-        Assert-Hash $originalLighting $lightingHash
-        Copy-Item -LiteralPath $originalLighting -Destination $lightingPath -Force
-    }
-    if (Test-Path -LiteralPath $originalCommunity) {
-        Assert-Hash $originalCommunity $communityHash
-        Copy-Item -LiteralPath $originalCommunity -Destination $communityPath -Force
-    }
-    if (Test-Path -LiteralPath $originalGeometry) {
-        Assert-Hash $originalGeometry $geometryHash
-        Copy-Item -LiteralPath $originalGeometry -Destination $geometryPath -Force
-    }
-    if (Test-Path -LiteralPath $originalKeyboardRt) {
-        Assert-Hash $originalKeyboardRt $keyboardRtHash
-        Copy-Item -LiteralPath $originalKeyboardRt -Destination $keyboardRtPath -Force
-    }
-    foreach ($page in $pages) {
-        if (Test-Path -LiteralPath $page.Original) { Copy-Item -LiteralPath $page.Original -Destination $page.Path -Force }
-    }
-    Copy-Item -LiteralPath $originalIndex -Destination $indexPath -Force
-    Copy-Item -LiteralPath $originalBundle -Destination $bundlePath -Force
-    if (Test-Path -LiteralPath $featurePath) { Remove-Item -LiteralPath $featurePath }
-    if (Test-Path -LiteralPath $stylePath) { Remove-Item -LiteralPath $stylePath }
-    Write-Output 'Interface original restaurada. Abra o Attack Shark Driver novamente.'
-    return
-}
-
 $featureSource = Join-Path $PSScriptRoot 'perfis.mjs'
 $styleSource = Join-Path $PSScriptRoot 'interface.css'
 $fnSource = if (Test-Path -LiteralPath $originalFn) { $originalFn } else { $fnPath }
@@ -121,7 +147,7 @@ $keyboardView = Replace-Once $keyboardView 'querySelector("path"),y??"none")' 'q
 $keyboardView = $keyboardView.Replace('#74EBD5', '#ffd634')
 $lightingSource = if (Test-Path -LiteralPath $originalLighting) { $originalLighting } else { $lightingPath }
 Assert-Hash $lightingSource $lightingHash
-$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
+$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
 $lightingView = Replace-Once $lightingView 'children:l})]})}),e.jsx(s,{w:70}),e.jsxs(s,{type:"左右",w:"full",h:"full",style:{padding:"20px",overflow:"auto"},children:[e.jsxs(s,{type:"上下",w:"full",h:"full",style:{flex:2}' 'children:l})]})}),e.jsxs(s,{className:"x98-light-controls",type:"左右",w:"full",h:"full",children:[e.jsxs(s,{className:"x98-light-effects",type:"上下",w:"full",h:"full",style:{flex:2}'
 $lightingView = Replace-Once $lightingView 'borderRight:"1px solid rgba(0,0,0,0.4)",overflow:"auto"},children:[e.jsx(Z,{children:j.map((x,P)' 'overflow:"auto"},children:[e.jsx("div",{className:"x98-light-effect-list",children:j.map((x,P)'
 $lightingView = Replace-Once $lightingView 'j.map((x,P)=>e.jsx(ee,{disabled:a,text:o[x],isCurrent:D===x,onClick:' 'j.map(x=>e.jsx(ProfileX98EffectButton,{disabled:a,text:o[x],isCurrent:D===x,onClick:'
@@ -229,10 +255,25 @@ function x98RefreshBoard(view){
     const magnets=new Map((device.磁轴?.所有按键||[]).map(k=>[k.按键,k]));
     const types=e.supportedSwitchTypes,colors=e.轴体颜色字典,display=e.shouldSwitchBeDisplayed;
     const precision=e.travelPrecision;
+    let selected=0,rapid=0,first=null,mixed=false,firstCode="",firstMag;
     for(const key of view.keys){
         const code=key.code,p=state[code];
         if(!p)continue;
         const mag=magnets.get(code),advanced=e.getIs高级键改键(code);
+        if(p.isSelected&&mag){
+            if(!selected){firstCode=String(code).replace(/^(Key|Digit)/,"");firstMag=mag}
+            selected++;
+            if(mag.RT)rapid++;
+            const down=mag.行程设置?.行程按下;
+            if(first===null)first=down;
+            else if(first!==down)mixed=true;
+        }
+        if(view.board.root.ownerDocument && (p.isHover||p.isSelected)){
+            const value=mag?.行程设置?.行程按下;
+            const label=code+" · "+(advanced?"Função avançada":e.getIs禁用(code)?"Desativada":e.getIs改键(code)?"Remapeada":"Padrão")+
+                (Number.isFinite(value)?" · "+value+" mm":"")+(mag?.RT?" · RT ligado":"");
+            if(key.tip!==label){key.tip=label;key.node.setAttribute("data-x98-tip",label);}
+        }
         const withValues=travel&&!advanced&&mag?.行程设置?.type==="行程设置";
         const mode=e.isFnLayer&&e.系统按键.has(code)?"system":
             (!travel||advanced)&&(advanced||e.getIs改键(code))?"changed":
@@ -267,6 +308,19 @@ function x98RefreshBoard(view){
             }
         }
     }
+    if(view.board.root.ownerDocument){
+        const summary=document.querySelector(".x98-selection-summary");
+        if(summary){
+            const mm=num=>Number.isFinite(num)?num.toFixed(precision).replace(/^(\d+\.\d{2})0$/,"$1").replace(".",",")+" mm":"—";
+            const rt=!rapid?"RT desligado":rapid===selected?"RT ligado":"RT em "+rapid+" de "+selected;
+            const text=selected===0?"Selecione uma tecla":(selected===1?firstCode:selected+" teclas")+" · "+(mixed?"Curso misto":mm(first))+" · "+rt;
+            if(summary.textContent!==text)summary.textContent=text;
+            const tip=selected===1?"Acionamento "+mm(first)+" · "+(rapid?"RT ao pressionar "+mm(firstMag.rt按下)+" · RT ao soltar "+mm(firstMag.rt抬起):"Soltura "+mm(firstMag.行程设置?.行程抬起)):text;
+            if(summary.title!==tip){summary.title=tip;summary.setAttribute("aria-label",text+" · "+tip)}
+            const kind=rapid?(selected===rapid?"all":"some"):"none";
+            if(summary.dataset.rt!==kind)summary.dataset.rt=kind;
+        }
+    }
 }
 function X98Board(){
     O();
@@ -292,15 +346,12 @@ if(!d){
     if(d?.width>0&&d.height>0)bounds?.set(t,d);
 }
 '@
-if ($installed) {
-    Assert-Hash $originalIndex $indexHash
-    Assert-Hash $originalBundle $bundleHash
-    $index = [IO.File]::ReadAllText($originalIndex)
-    $bundle = [IO.File]::ReadAllText($originalBundle)
-} else {
-    Assert-Hash $indexPath $indexHash
-    Assert-Hash $bundlePath $bundleHash
-}
+$indexInput = if (Test-Path -LiteralPath $originalIndex) { $originalIndex } else { $indexPath }
+$bundleInput = if (Test-Path -LiteralPath $originalBundle) { $originalBundle } else { $bundlePath }
+Assert-Hash $indexInput $indexHash
+Assert-Hash $bundleInput $bundleHash
+$index = [IO.File]::ReadAllText($indexInput)
+$bundle = [IO.File]::ReadAllText($bundleInput)
 
 $index = Replace-Once $index '<title>GearHub</title>' '<title>GearHub</title><link rel="stylesheet" href="./assets/perfis-x98he.css">'
 $bundle = Replace-Once $bundle 'r=new ZC(n.cloneNode,n.componentInfo,e),t_.set(e,r),cv.add(r)' 'r=new ZC(n.cloneNode,n.componentInfo,e),r.x98GeometryKey=t,t_.set(e,r),cv.add(r)'
@@ -338,12 +389,15 @@ $bundle = Replace-Once $bundle 'position:"absolute",backgroundColor:"#B4EFE4",bo
 $bundle = Replace-Once $bundle 'const i=await this.dev.getCurrentProfile()??0;this.dj.KB改键设置.当前按键层=i,this.prev按键层索引=i,await this.___获取所有按键信息(i)' 'const i=await this.dev.getCurrentProfile();if(!Number.isInteger(i))return;this.dj.KB改键设置.当前按键层=i;this.prev按键层索引=i;notifyX98Profile(this.dj,i);await this.___获取所有按键信息(i)'
 $nativeSlotSwitch = 'this.dj.按键层切换事件="ing_调用中",await Me.stopLight(this.dj.deviceType),await this.dev.setCurrentProfile(t)&&(await this.___获取所有按键信息(t),this.prev按键层索引=t),await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.按键层切换事件="none_调用结束"'
 $bundle = Replace-Once $bundle $nativeSlotSwitch ('if(Number(this.dj.deviceType.id)===2964){await switchX98Profile(this,t);return}' + $nativeSlotSwitch)
-$bundle = Replace-Once $bundle 'checkLightChange=async()=>{const t=this.dj.light.data[this.dj.light.lightType]' 'checkLightChange=async()=>{if(await processX98Lighting(this))return;const t=this.dj.light.data[this.dj.light.lightType]'
+$bundle = Replace-Once $bundle 'const t=await this.dev.getCurrentProfile()??0;this.本地存储的按键信息=Oe.getLocalStorage(Lt+"_"+this.dev.deviceType.id)??{configs:[],磁轴:[],fnConfigs:[]},this.dj.KB改键设置.当前按键层=t,this.prev按键层索引=t,await this.___获取所有按键信息(t)' 'const confirmed=await this.dev.getCurrentProfile(),t=confirmed??0;this.本地存储的按键信息=Oe.getLocalStorage(Lt+"_"+this.dev.deviceType.id)??{configs:[],磁轴:[],fnConfigs:[]},this.dj.KB改键设置.当前按键层=t,this.prev按键层索引=t,notifyX98Profile(this.dj,confirmed),await this.___获取所有按键信息(t)'
+$bundle = Replace-Once $bundle 'checkLightChange=async()=>{const t=this.dj.light.data[this.dj.light.lightType]' 'checkLightChange=async()=>{if(await syncX98SlotLighting(this)||await processX98Lighting(this))return;const t=this.dj.light.data[this.dj.light.lightType]'
+$bundle = Replace-Once $bundle 'await this.dev.setLightSetting(i)&&(this.prevLight=i)' 'const index=x98ConfirmedSlots.get(this.dj);if(await canEditX98SlotLighting(this,index)&&await this.dev.setLightSetting(i)){this.prevLight=i;await rememberX98SlotLighting(this,index)}'
+$bundle = Replace-Once $bundle 'await this.dev.setLightPic(t,this.dj.灯效编辑.写入自定义层_index)' 'const index=x98ConfirmedSlots.get(this.dj),layer=this.dj.灯效编辑.写入自定义层_index;if(await canEditX98SlotLighting(this,index)&&await this.dev.setLightPic(t,layer)&&this.prevLight?.type==="LightUserPicture"&&this.prevLight.option===layer)await rememberX98SlotLighting(this,index)'
 $bundle = Replace-Once $bundle 'children:d.jsx(yJ,{})}),enabled:!v.isNoLocalConfig()&&v.isShowSharingPage' 'children:d.jsx(ProfileX98Page,{})}),enabled:isX98ProfileDevice()||!v.isNoLocalConfig()&&v.isShowSharingPage'
 $bundle = Replace-Once $bundle 'e.writeConfig=async t=>{const i=await Zn.getAllItems(Ye.DBPATH.CONFIG_NEW,Ye.DBPATH.CONFIG_NEW_BUFFER);if(i.length===0)return{errCode:1,errMsg:' 'e.writeConfig=async(t,l)=>{if(!l){const i=await Zn.getAllItems(Ye.DBPATH.CONFIG_NEW,Ye.DBPATH.CONFIG_NEW_BUFFER);if(i.length===0)return{errCode:1,errMsg:'
 $bundle = Replace-Once $bundle 'const o=Buffer.from(a).toString(),l=JSON.parse(o);if(!l)return{errCode:4' 'const o=Buffer.from(a).toString();l=JSON.parse(o)}if(!l)return{errCode:4'
 $bundle = Replace-Once $bundle 'onSave:w=>{v.showSaveToMyWorkDialog=!0,v.layerToShare=w}' 'onSave:w=>{if(isX98ProfileDevice())return openX98ProfilePage(w);v.showSaveToMyWorkDialog=!0,v.layerToShare=w}'
-$bundle = Replace-Once $bundle 'Y=h.useMemo(()=>A.map(U=>U.page),[A])' 'Y=h.useMemo(()=>{x98LocalPageIndex=A.findIndex(U=>U.icon==="本地配置");return A.map(U=>U.page)},[A])'
+$bundle = Replace-Once $bundle 'Y=h.useMemo(()=>A.map(U=>U.page),[A])' 'Y=h.useMemo(()=>{x98AccountPageIndex=A.findIndex(U=>U.icon==="个人中心"&&U.enabled);x98LightingPageIndex=A.findIndex(U=>U.icon==="灯光设置"&&U.enabled);x98LocalPageIndex=A.findIndex(U=>U.icon==="本地配置");x98CommunityPageIndex=A.findIndex(U=>U.icon==="社区共享"&&U.enabled);return A.map(U=>U.page)},[A])'
 $bundle = Replace-Once $bundle 'd.jsx(fJ,{text:U.text??"",isCurrent:v.currentHomePageIndex===Z,icon:U.icon,onClick:' 'd.jsx(ProfileX98NavItem,{text:profileX98NavLabel(U),isCurrent:v.currentHomePageIndex===Z,icon:U.icon,onClick:'
 $bundle = Replace-Once $bundle 'U.enabled&&(v.currentHomePageIndex=Z,v.current键盘设置页SubpageIndex=0,v.current磁轴设置SubpageIndex=0)' 'U.enabled&&v.currentHomePageIndex!==Z&&(v.currentHomePageIndex=Z,v.current键盘设置页SubpageIndex=0,v.current磁轴设置SubpageIndex=0,refreshMenu())'
 $bundle = Replace-Once $bundle 'SJ=()=>{ze();' 'SJ=()=>{ze(false,12);const[,refreshMenu]=h.useReducer(value=>value+1,0);const deviceCompany=v.getCurrentDevice().deviceType.company;const topLogo=h.useMemo(()=>`${Ha(deviceCompany)}/topnav_logo.png`,[Ba.currentCompany,deviceCompany]);'
@@ -353,7 +407,8 @@ $bundle = Replace-Once $bundle 'ze=(e=!1)=>{const[,t]=h.useState(0),i=h.useRef()
 $bundle = Replace-Once $bundle 'h.useEffect(()=>{let U=null;const Z=()=>{v.isMouseMoving||(v.isMouseMoving=!0),v.mouseIdleDuration=0,U&&(clearInterval(U),U=null),v.isMouseMoving=!1,U=setInterval(()=>{v.mouseIdleDuration+=1},1e3)};return document.addEventListener("mousemove",Z),()=>{document.removeEventListener("mousemove",Z),U&&clearInterval(U)}},[])' 'h.useEffect(()=>trackX98PointerActivity(v),[])'
 $bundle = Replace-Once $bundle 'Cx=e=>{const[t,i]=h.useState(e!==Fm.Calibration?()=>We.createElement(Dc):null);return h.useEffect(()=>{FQ(e).then(i)},[]),t}' 'Cx=e=>{const[t,i]=h.useState(e!==Fm.Calibration?()=>We.createElement(Dc):null);return h.useEffect(()=>{let active=true;FQ(e).then(page=>{if(active)i(page)});return()=>{active=false}},[e]),t}'
 $bundle = Replace-Once $bundle 'await this.___checkFn层索引变化(),this.dj.按键修改动作===void 0' 'await this.___checkFn层索引变化(),await processX98FnPreset(this),await processX98Snapshot(this),await processX98Restore(this),this.dj.按键修改动作===void 0'
-$bundle = Replace-Once $bundle 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()' 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件==="ing_调用中"&&Number(this.dj.deviceType.id)===2964&&window.dispatchEvent(new Event("attackshark-x98he-reset")),this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()'
+$bundle = Replace-Once $bundle 'await this.dev.reset(!ay);const n=' 'await trackX98Reset(this,!ay);const n='
+$bundle = Replace-Once $bundle 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()' 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件==="ing_调用中"&&Number(this.dj.deviceType.id)===2964&&window.dispatchEvent(new CustomEvent("attackshark-x98he-reset",{detail:this.dj})),this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()'
 $bundle = Replace-Once $bundle 'o.current&&(e?a(60):s?a(1):v.isMouseMoving?a(60):v.mouseIdleDuration>3?a(1):a(60))' 'o.current&&(e?a(60):s?a(1):v.mouseIdleDuration>3&&!v.isMouseMoving?a(1):a(30))'
 $bundle = Replace-Once $bundle 'h.useEffect(()=>{const l=1e3/n,s=u=>{if(o.current)try{r.current||(r.current=u),u-r.current>=l&&o.current&&(t(y=>(y+1)%1e5),r.current=u),o.current&&(i.current=requestAnimationFrame(s))}catch{i.current&&(cancelAnimationFrame(i.current),i.current=void 0)}};return i.current=requestAnimationFrame(s),()=>{i.current&&(cancelAnimationFrame(i.current),i.current=void 0)}},[n,o.current])' @'
 h.useEffect(()=>subscribeX98Ui(Math.min(n,maxRate),()=>t(value=>(value+1)%1e5)),[n,maxRate])
@@ -386,7 +441,7 @@ $bundle = Replace-Once $bundle 'onClick:E,children:d.jsx("span",{children:C})' '
 $bundle = Replace-Once $bundle 'style:{flex:1,textAlign:"center"},children:j' '"data-x98-tip":j,style:{flex:1,minWidth:0,paddingRight:"14px",textAlign:"center",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},children:j'
 $bundle = Replace-Once $bundle 'className:"dropdown-menu",style:{width:"130px"' 'className:e==="keyboardSettings"&&isX98ProfileDevice()?"dropdown-menu attackshark-slot-dropdown":"dropdown-menu",style:{width:"130px"'
 
-# Keep the firmware handler, color picker and speed / brightness controls.
+# Keep the firmware effect handler and color picker.
 $fxStart = $lightingView.IndexOf('e.jsxs(s,{type:"上下",w:"full",h:"full",style:{},children:[e.jsx(s,{type:"左右___主轴居中",children:e.jsxs(s,{type:"上下",children:[e.jsx(s,{h:20})')
 $fxEnd = $lightingView.IndexOf(',v&&e.jsx(me,{onClose:()=>b(!1),onTurnOnIot:E})',$fxStart)
 if($fxStart -lt 0 -or $fxEnd -le $fxStart){throw 'Estrutura de efeitos desconhecida.'}
@@ -401,7 +456,7 @@ e.jsxs("div",{className:"x98-studio",children:[
                 items:j.map(x=>({value:x,name:o[x]||x}))})]}),
         a&&e.jsx("p",{role:"status",children:o.省电模式下无法设置灯效}),
         !d&&e.jsx("p",{children:o.音乐律动和光影只能在IOT模式下运行}),
-        e.jsxs("div",{className:"x98-light-parameters",children:[e.jsx(k,{type:"小标题",text:o.颜色}),e.jsx(se,{currentLightData:c,type:"light"}),e.jsx(te,{type:"light"})]})
+        e.jsxs("div",{className:"x98-light-parameters",children:[e.jsx(k,{type:"小标题",text:o.颜色}),e.jsx(se,{currentLightData:c,type:"light"}),e.jsx(ProfileX98LightParameters,{effect:D,data:n.light.data[D],labels:o,disabled:a})]})
     ]}),
     e.jsx("div",{className:"x98-stage-keyboard",children:l})
 ]})
@@ -498,22 +553,35 @@ $views.account = Replace-Once $views.account $accStart ('isX98ProfileDevice()?e.
 # Keep the remote page controls visible while rows load, including empty pages.
 $bundle = Replace-Once $bundle 'getListData:{},totalPages:0,currentPage:1,pageSize:6' 'getListData:{},totalPages:0,currentPage:1,pageSize:6,x98PageStatus:"",x98PageRetry:0'
 $communityView = Replace-Once $communityView 'e.isWaitingShareImage&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"' 'e.isWaitingShareImage&&(!e.isWaitingServerResponse||e.current社区分享SubpageIndex===ge.动画分享)&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"'
-$communityView = 'import{watchX98CommunityPage}from"./index.b078bf5f.js";' + $communityView
+$communityView = 'import{createX98ProfileFeed,displayX98CommunityPage,watchX98CommunityPage,isX98ProfileDevice,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton}from"./index.b078bf5f.js";' + $communityView
+$communityView = Replace-Once $communityView 'Re=()=>{oe();const i=ie();Oe();const[f,k]=p.useState("hot"),R=' 'Re=({initialView}={})=>{oe();const i=ie();Oe();const[f,k]=p.useState(initialView??"hot"),entryFocus=p.useRef(null),[feedRevision,refreshFeed]=p.useReducer(count=>count+1,0),x98Feed=p.useMemo(()=>createX98ProfileFeed(),[f,e.getCurrentDevice()?.deviceType.id,e.currentUser?.name,e.currentUser?.email,feedRevision]);p.useEffect(()=>{if(initialView)entryFocus.current?.focus({preventScroll:true})},[initialView]);const R='
+$communityView = Replace-Once $communityView '[k,R]=p.useState("配置分享"),D=e.supportStaticLightEffects;p.useLayoutEffect(()=>{R(' '[k,R]=p.useState("配置分享"),[entry,setEntry]=p.useState(readX98CommunityView),D=e.supportStaticLightEffects;p.useLayoutEffect(()=>{if(entry){clearX98CommunityView(entry);q.current社区分享SubpageIndex=ge.配置分享;return}R('
+$communityView = Replace-Once $communityView 'case"配置分享":return t.jsx(Re,{})' 'case"配置分享":return t.jsx(Re,{initialView:entry})'
+$communityView = Replace-Once $communityView 'const T=S[P].key;R(T),f=="keyboard"' 'const T=S[P].key;setEntry(undefined);R(T),f=="keyboard"'
+$communityView = Replace-Once $communityView 'children:t.jsx(m,{style:{gap:"32px"},children:["new","hot","like","arts"].map(x=>t.jsx("button",' 'children:t.jsxs("div",{className:"x98-community-filterbar",children:[t.jsx("div",{className:"x98-community-filters",children:["new","hot","like","arts"].map(x=>t.jsx("button",'
+$communityView = Replace-Once $communityView 'className:"x98-community-filter",id:x,"aria-pressed":f===x,' 'className:"x98-community-filter",id:x,ref:x===initialView?entryFocus:undefined,"aria-pressed":f===x,'
+$communityView = Replace-Once $communityView 'arts:"Meus compartilhamentos"})[x]:T(x)})},x))})})}),t.jsx(de,{columns:A,' 'arts:isX98ProfileDevice()?"Minhas publicações":"Meus compartilhamentos"})[x]:T(x)})},x))}),isX98ProfileDevice()&&t.jsx("small",{className:"x98-model-label",children:e.languageCode==="pt"?"Modelo · X98 HE":"Model · X98 HE"}),isX98ProfileDevice()&&t.jsx("button",{type:"button",className:"x98-community-action",onClick:openX98ProfileDownloads,children:e.languageCode==="pt"?"Downloads no PC":"Downloads on this PC"})]})})}),t.jsx(de,{columns:A,'
+$communityView = Replace-Once $communityView 'key:"download",title:i.下载||"下载",width:"80px",render:(y,a)=>t.jsx(m,' 'key:"download",title:i.下载||"下载",width:"100px",render:(y,a)=>isX98ProfileDevice()?t.jsx(X98CommunityDownloadButton,{name:a.image.bit_image.title,download:()=>z(a)}):t.jsx(m,'
+$communityView = Replace-Once $communityView 'return[...x,...f==="arts"?h:n]' 'if(isX98ProfileDevice())return x98PublicationColumns(x,f==="arts",h,n);return[...x,...f==="arts"?h:n]'
+$communityView = Replace-Once $communityView 'const z=async x=>{const h=ie(),n=x.image.bit_image.md5,' 'const z=async x=>{const h=ie();if(!e.currentUser){I.next({type:"error",message:h.请登陆后再尝试||"请登陆后再尝试"});return}const n=x.image.bit_image.md5,'
 $communityView = Replace-Once $communityView 'return e.supportDynamicLightEffects,ce(S).then(U=>{s&&(e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif)))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l]' 'return watchX98CommunityPage(e.state_communitySharingPage,ce(S),()=>s,U=>{e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l,e.state_communitySharingPage.x98PageRetry]'
-$communityView = Replace-Once $communityView 'return(async a=>{' 'return watchX98CommunityPage(e.state_communitySharingPage,(async a=>{'
-$communityView = Replace-Once $communityView ')(f).then(async a=>{x&&(e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h)))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>x,a=>{e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'return(async a=>{' 'if(isX98ProfileDevice()){const state=e.state_communitySharingPage;state.totalPages=Math.max(D,Math.ceil(x98Feed.items.length/P));state.sharedDataList=[];state.imageShareList=[];watchX98CommunityPage(state,displayX98CommunityPage(x98Feed,f,D,state,()=>x,n),()=>x,()=>{});return ()=>{x=!1}}return watchX98CommunityPage(e.state_communitySharingPage,(async a=>{'
+$communityView = Replace-Once $communityView ')(f).then(async a=>{x&&(e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h)))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>x,a=>{e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h))}),()=>{x=!1}},[f,D,x98Feed,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'await e.state_communitySharingPage.handleDeleteMyShareItem(a.image.bit_image.id)' 'await e.state_communitySharingPage.handleDeleteMyShareItem(a.image.bit_image.id);if(isX98ProfileDevice())refreshFeed()'
 $communityView = Replace-Once $communityView 'return(async h=>{const n=Z;if(!n)return[];if(h==="new")' 'return watchX98CommunityPage(e.state_communitySharingPage,(async h=>{const n=Z;if(!n)return[];if(h==="new")'
 $communityView = Replace-Once $communityView ')(f).then(async h=>{j&&(e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro)))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>j,h=>{e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
+$communityView = Replace-Once $communityView 'const d=await ne.getAllShareImageList(),g=new Array' 'const d=(await ne.getAllShareImageList())??[],g=new Array'
+$communityView = $communityView.Replace('e.state_communitySharingPage.sharedDataList=o}})]})}', 'e.state_communitySharingPage.sharedDataList=o;if(isX98ProfileDevice()&&f==="like")refreshFeed()}})]})}')
 $communityView = Replace-Once $communityView 'const n=await ne.getAllShareImageList();if(n===void 0||n.length===0)return[];const y=new Array' 'const n=(await ne.getAllShareImageList())??[];const y=new Array'
 $communityView = $communityView.Replace('if(_.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(_.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('if(g.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(g.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('),y.errCode!==0)return[];if(!j)return[];e.state_communitySharingPage.imageShareList', '),!j)return[];if(y.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList')
 $views.table = Replace-Once $views.table 't.jsx(N,{}),t.jsx(T,{type:"小标题",text:x.请稍候||"请稍候"})' 't.jsx(N,{text:x.请稍候})'
 $views.table = 'import{X98Pager,X98CommunityPageState,isX98ProfileDevice}from"./index.b078bf5f.js";' + $views.table
 $views.table = Replace-Once $views.table 'const x=W(),{safeExecute:h}' 'const x=W(),x98Remote=isX98ProfileDevice()&&u>0&&o.current社区分享SubpageIndex!==q.动画分享,x98List=o.state_communitySharingPage,{safeExecute:h}'
-$views.table = Replace-Once $views.table 'n.length===0&&!o.isWaitingServerResponse?t.jsxs(y,' 'n.length===0&&!o.isWaitingServerResponse&&!(x98Remote&&(r>1||x98List.x98PageStatus==="loading"||x98List.x98PageStatus==="failed"))?t.jsxs(y,'
-$views.table = Replace-Once $views.table 'children:[P().map((e,i)=>t.jsx(O,' 'children:[x98Remote&&n.length===0&&t.jsx(X98CommunityPageState,{page:d,status:x98List.x98PageStatus,retry:()=>x98List.x98PageRetry++}),P().map((e,i)=>t.jsx(O,'
+$views.table = Replace-Once $views.table 'n.length===0&&!o.isWaitingServerResponse?t.jsxs(y,' 'n.length===0&&!o.isWaitingServerResponse&&!(x98Remote&&(o.current社区分享SubpageIndex===q.配置分享||r>1||x98List.x98PageStatus==="loading"||x98List.x98PageStatus==="failed"))?t.jsxs(y,'
+$views.table = Replace-Once $views.table 'children:[P().map((e,i)=>t.jsx(O,' 'children:[x98Remote&&(n.length===0||x98List.x98PageStatus==="failed")&&t.jsx(X98CommunityPageState,{page:d,status:x98List.x98PageStatus,model:o.current社区分享SubpageIndex===q.配置分享,retry:()=>x98List.x98PageRetry++}),P().map((e,i)=>t.jsx(O,'
 $views.table = Replace-Once $views.table 'o.isWaitingServerResponse&&o.current社区分享SubpageIndex!=q.动画分享&&t.jsxs(y,' 'o.isWaitingServerResponse&&!x98Remote&&o.current社区分享SubpageIndex!=q.动画分享&&t.jsxs(y,'
 $pagerStart = 't.jsxs(y,{type:"左右",w:"90%",h:60,style:{flex:"0 0 0%",justifyContent:"center",alignItems:"center",gap:"10px",padding:"10px 0",visibility:n.length>0?"visible":"hidden"}'
-$views.table = Replace-Once $views.table $pagerStart ('isX98ProfileDevice()?(r>1&&(x98Remote||n.length)?t.jsx(X98Pager,{items:G(),page:d,total:r,seek:L,skip:U}):null):'+$pagerStart)
+$views.table = Replace-Once $views.table $pagerStart ('isX98ProfileDevice()?(r>1&&(x98Remote||n.length)?t.jsx(X98Pager,{items:G(),page:d,total:r,seek:L,skip:U,compatible:x98Remote&&o.current社区分享SubpageIndex===q.配置分享}):null):'+$pagerStart)
 $bundle = Replace-Once $bundle 'd.jsx(h.Suspense,{fallback:d.jsx(d.Fragment,{}),children:d.jsx(gJ,{isOpen:i,' 'isX98ProfileDevice()?null:d.jsx(h.Suspense,{fallback:d.jsx(d.Fragment,{}),children:d.jsx(gJ,{isOpen:i,'
 
 # Keep the original macro editor commands, event model, recorder and shortcuts.
@@ -524,7 +592,7 @@ $prefix = $macro.Substring(0,$start)
 $editor = $macro.Substring($start)
 $editor = $editor.Replace('o.jsx(I,{disabled:', 'o.jsx(X98MacroAction,{disabled:').Replace('o.jsx(G,{disabled:', 'o.jsx(X98Playback,{disabled:')
 $editor = Replace-Once $editor 'children:C?.map((a,d)=>a.id?' 'children:isX98ProfileDevice()&&!C?.some(a=>a.id)?o.jsx(X98MacroEmpty,{}):C?.map((a,d)=>a.id?'
-$editor = Replace-Once $editor 'o.jsx(h,{type:"左右",w:"full",style:{justifyContent:"flex-end",padding:"5px 25px"},children:o.jsx(Z,{type:"提示文本",text:p.设置完成之后请点击保存按钮保存宏' 'isX98ProfileDevice()?o.jsx(X98MacroHint,{count:t.currentSelectMacro?.event?.length||0,recording:e.isRecord!=="stop"}):o.jsx(h,{type:"左右",w:"full",style:{justifyContent:"flex-end",padding:"5px 25px"},children:o.jsx(Z,{type:"提示文本",text:p.设置完成之后请点击保存按钮保存宏'
+$editor = Replace-Once $editor 'o.jsx(h,{type:"左右",w:"full",style:{justifyContent:"flex-end",padding:"5px 25px"},children:o.jsx(Z,{type:"提示文本",text:p.设置完成之后请点击保存按钮保存宏' 'isX98ProfileDevice()?o.jsx(X98MacroHint,{macro:t.currentSelectMacro,count:t.currentSelectMacro?.event?.length||0,recording:e.isRecord!=="stop"}):o.jsx(h,{type:"左右",w:"full",style:{justifyContent:"flex-end",padding:"5px 25px"},children:o.jsx(Z,{type:"提示文本",text:p.设置完成之后请点击保存按钮保存宏'
 $views.macro = 'import{X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,isX98ProfileDevice}from"./index.b078bf5f.js";'+$prefix+$editor.Replace('o.jsx(X98MacroAction,{','o.jsx(isX98ProfileDevice()?X98MacroAction:I,{').Replace('o.jsx(X98Playback,{','o.jsx(isX98ProfileDevice()?X98Playback:G,{')
 
 # Responsive X98 keyboard and magnetic controls
@@ -542,7 +610,7 @@ $travelView = Replace-Once $travelView 'd.jsxs(R,{type:"左右___主轴居中",w
 $travelView = Replace-Once $travelView 'style:{flex:"1 1 400px",minWidth:"400px",gap:"20px"},children:d.jsxs(R,{type:"上下",w:"full",h:"full",style:{justifyContent:"flex-start"}' 'style:{flex:"1 1 400px",minWidth:"400px",gap:"20px"},children:d.jsxs(R,{className:"x98-travel-rt",type:"上下",w:"full",h:"auto",style:{justifyContent:"flex-start"}'
 $travelView = Replace-Once $travelView 'text:e.单独设置按键再次按下触发和松开重置行程||' 'text:x98Short("Separar acionamento e soltura do RT")||e.单独设置按键再次按下触发和松开重置行程||'
 $bundle = $bundle.Substring(0, $travelStart) + $travelView + $bundle.Substring($travelEnd)
-$bundle = Replace-Once $bundle 'style:{marginTop:"40px"},children:[d.jsx(te,{wrap:!0,type:"正文内容",text:e.单独设置按下抬起触发行程' 'className:"x98-split-travel",children:[d.jsx(te,{wrap:!0,type:"正文内容",text:x98Short("Separar o curso de pressão e liberação")||e.单独设置按下抬起触发行程'
+$bundle = Replace-Once $bundle 'style:{marginTop:"40px"},children:[d.jsx(te,{wrap:!0,type:"正文内容",text:e.单独设置按下抬起触发行程' 'className:"x98-split-travel",children:[d.jsx(te,{wrap:!0,type:"正文内容",text:x98Short("Ajustar pressão e soltura separadamente")||e.单独设置按下抬起触发行程'
 $bundle = $bundle.Replace('d.jsx(te,{type:"正文内容",text:e.按键选择方式||"按键选择方式"})','d.jsx(te,{type:"正文内容",text:x98Short("Seleção")||e.按键选择方式||"按键选择方式"})')
 $bundle = Replace-Once $bundle 'd.jsx(Hn,{text:e.拖选||"拖选",onClick:()=>{b.按键选择方式="拖选"},isCurrent:b.按键选择方式==="拖选",w:66,h:36})' 'd.jsx(X98TravelAction,{text:x98Short("Arrastar")||e.拖选||"拖选",onClick:()=>{b.按键选择方式="拖选"},isCurrent:b.按键选择方式==="拖选"})'
 $bundle = Replace-Once $bundle 'd.jsx(Hn,{text:e.全选||"全选",onClick:()=>{b.selectAll(),b.按键选择方式="全选"},isCurrent:b.按键选择方式==="全选",w:66,h:36})' 'd.jsx(X98TravelAction,{text:x98Short("Selecionar tudo")||e.全选||"全选",onClick:()=>{b.selectAll(),b.按键选择方式="全选"},isCurrent:b.按键选择方式==="全选"})'
@@ -648,60 +716,97 @@ function X98TravelAction({text,isCurrent,disabled,onClick}){
     return d.jsx("button",{type:"button",className:"x98-action"+(isCurrent?" primary":""),"data-slot":"button","aria-pressed":isCurrent,disabled,onClick,children:text});
 }
 function ProfileX98QuickTest(){
-    const pt=v.languageCode==="pt";
-    const [open,setOpen]=h.useState(false);
-    const [counts,setCounts]=h.useState({down:0,up:0,last:"",held:[]});
-    const pad=h.useRef(null),trigger=h.useRef(null),held=h.useRef(new Set());
-    const id=h.useId();
-    const reset=()=>{
-        held.current.clear();
-        setCounts({down:0,up:0,last:"",held:[]});
-    };
-    const close=()=>{
-        reset();
-        setOpen(false);
-        trigger.current.focus();
-    };
-    h.useEffect(()=>{if(open)pad.current.focus()},[open]);
+    const pt=v.languageCode==="pt", ref=h.useRef(null),pad=h.useRef(null),held=h.useRef(new Set());
+    const fresh=()=>({down:0,up:0,peak:0,keys:{},last:"",travel:0,values:[]});
+    const [round,setRound]=h.useState(0),[sessions,update]=h.useState(()=>[fresh(),fresh()]);
+    const [stream,toggle]=h.useState(false);
+    const device=v.getCurrentDevice(),result=sessions[round];
+    const [showHeat,heat]=h.useState(false);
+    const change=fn=>update(prev=>prev.map((item,i)=>i===round?fn(item):item));
+    function clear(){held.current.clear();toggle(false);heat(false);setRound(0);update([fresh(),fresh()])}
+    h.useEffect(()=>{
+        if(!stream||!device?.磁轴)return;
+        const state=device.磁轴;
+        const previous=state.模拟测试_是否开始;
+        if(!previous)state.模拟测试_是否开始=true;
+        let frame=0;
+        const sample=setInterval(()=>{
+            if(!ref.current?.open || !device.isOnline || device!==v.getCurrentDevice() || document.hidden){toggle(false);return;}
+            const value=Number(state.模拟测试数值);
+            if(!Number.isFinite(value)||value<0||value>10)return;
+            if(!value&&!frame)return;
+            frame++;
+            change(old=>({...old,travel:Math.max(old.travel,value),values:[...old.values.slice(-119),value]}));
+        },50);
+        return ()=>{clearInterval(sample);if(!previous){state.模拟测试_是否开始=false;state.模拟测试数值=0}};
+    },[stream,round,device]);
     function handle(event,down){
         const key=event.code;
-        if(event.key==="Escape"){if(down){event.preventDefault();close()}return}
-        if(event.key==="Tab"||event.metaKey||event.altKey||event.isComposing||!key)return;
-        event.preventDefault();
-        event.stopPropagation();
+        if(event.key==="Escape"||event.key==="Tab"||event.altKey||event.metaKey||event.isComposing||!key)return;
+        event.preventDefault();event.stopPropagation();
         if(down?(event.repeat||held.current.has(key)):!held.current.has(key))return;
-        if(down)held.current.add(key);
-        else held.current.delete(key);
-        const current=[...held.current];
-        const label=key.replace(/^(Key|Digit)/,"");
-        setCounts(previous=>({down:previous.down+Number(down),up:previous.up+Number(!down),last:label,held:current}));
+        if(down)held.current.add(key);else held.current.delete(key);
+        const peak=held.current.size;
+        change(prev=>({...prev,down:prev.down+Number(down),up:prev.up+Number(!down),last:key,
+            peak:Math.max(prev.peak,peak),keys:down?{...prev.keys,[key]:(prev.keys[key]||0)+1}:prev.keys}));
     }
-    return d.jsxs("div",{className:"x98-quick-test",children:[
-        d.jsx("button",{type:"button",className:"x98-action",ref:trigger,"aria-controls":id,"aria-expanded":open,
-            onClick:()=>open?close():setOpen(true),children:pt?"Teste rápido":"Quick test"}),
-        open&&d.jsxs("section",{id,className:"x98-quick-test-panel","aria-label":pt?"Teste rápido de teclas":"Quick key test",children:[
-            d.jsx("p",{children:pt?"Pressione as teclas com a área de teste em foco. O painel mostra os eventos que chegam ao app.":"Press keys with the test area focused. This panel shows events received by the app."}),
-            d.jsxs("div",{ref:pad,className:"x98-test-pad",tabIndex:0,role:"group",
-                "aria-label":pt?"Área de teste. Pressione Esc para sair.":"Test area. Press Escape to close.",
-                onKeyDown:event=>handle(event,true),onKeyUp:event=>handle(event,false),
-                onBlur:()=>{
-                    held.current.clear();
-                    setCounts(previous=>({...previous,held:[]}));
-                },
-                children:[
-                    d.jsx("strong",{children:counts.last||(pt?"Pressione uma tecla":"Press a key")}),
-                    d.jsx("span",{children:pt?
-                        `Pressões: ${counts.down} · Solturas: ${counts.up} · Seguradas: ${counts.held.length}`:
-                        `Presses: ${counts.down} · Releases: ${counts.up} · Held: ${counts.held.length}`})
-                ]}),
-            d.jsx("p",{className:"x98-test-note",children:pt?"Eventos do Windows. O teste não mede curso nem latência.":"Windows key events. This test does not measure travel or latency."}),
-            d.jsxs("div",{className:"x98-test-actions",children:[
-                d.jsx(X98TravelAction,{onClick:()=>{reset();pad.current.focus()},text:pt?"Zerar":"Reset"}),
-                d.jsx(X98TravelAction,{onClick:close,text:pt?"Fechar":"Close"})
-            ]})
+    const action=(text,onClick,active=false,disabled=false)=>d.jsx("button",{type:"button",className:"x98-action",
+        "aria-pressed":active,disabled,onClick:()=>{onClick();pad.current?.focus()},children:text},text);
+    const rows=["Escape F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Delete Insert PrintScreen ScrollLock Pause",
+        "Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace Home NumLock NumpadDivide NumpadMultiply NumpadSubtract",
+        "Tab KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash PageUp Numpad7 Numpad8 Numpad9 NumpadAdd",
+        "CapsLock KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter PageDown Numpad4 Numpad5 Numpad6",
+        "ShiftLeft KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight ArrowUp Numpad1 Numpad2 Numpad3 NumpadEnter",
+        "ControlLeft MetaLeft AltLeft Space AltRight ControlRight ArrowLeft ArrowDown ArrowRight Numpad0 NumpadDecimal"];
+    const max=Math.max(1,...Object.values(result.keys));
+    // Values come from the editor. The USB travel stream has no key identity.
+    const last=result.last&&device?.磁轴?.所有按键?.find(key=>key.按键===result.last);
+    const mm=value=>Number.isFinite(value)?new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:3}).format(value)+" mm":"—";
+    const readouts=last?.行程设置?.type==="行程设置"?[
+        ["Acionamento",mm(last.行程设置.行程按下)],["Rapid Trigger",last.RT?"Ligado":"Desligado"],
+        ...(last.RT?[["RT ao pressionar",mm(last.rt按下)],["RT ao soltar",mm(last.rt抬起)]]:[["Soltura",mm(last.行程设置.行程抬起)]])
+    ]:[];
+    const points=result.values.map((n,i)=>i*4+","+(98-94*n/Math.max(4,result.travel))).join(" ");
+    return d.jsxs(d.Fragment,{children:[
+        d.jsx("small",{className:"x98-selection-summary",role:"status","aria-live":"polite"}),
+        d.jsx("button",{type:"button",className:"x98-action",onClick:()=>{ref.current.showModal();pad.current.focus()},children:pt?"Teste rápido":"Quick test"}),
+        d.jsxs("dialog",{className:"x98-lab-dialog x98-rt-lab",ref,onClose:clear,"aria-label":"Teste comparativo",children:[
+            d.jsxs("div",{className:"x98-lab-dialog-head",children:[d.jsx("h2",{children:"Teste rápido · A/B"}),
+                d.jsx("button",{type:"button",className:"x98-action",onClick:()=>ref.current.close(),children:"Fechar"})]}),
+            d.jsx(X98EditorSlot,{}),d.jsx("p",{children:"Compare duas rodadas de uso. Os eventos do Windows são contados só na área em foco. Ao fechar, os dados da sessão são descartados."}),
+            d.jsx("div",{className:"x98-rounds",children:sessions.map((item,i)=>d.jsxs("button",{type:"button","aria-pressed":round===i,
+                onClick:()=>{setRound(i);held.current.clear();pad.current.focus()},children:[
+                d.jsx("strong",{children:"Rodada "+(i?"B":"A")}),
+                d.jsx("span",{children:"Pressões "+item.down+" · Solturas "+item.up+" · Pico "+item.peak}),
+                d.jsx("span",{children:item.travel?"Pico de curso · "+item.travel.toFixed(2).replace(".",",")+" mm":"Sem amostra de curso"})
+            ]},i))}),
+            d.jsx("div",{className:"x98-test-pad",tabIndex:0,ref:pad,role:"group","aria-label":"Pressione as teclas para testar",
+                onBlur:()=>held.current.clear(),onKeyDown:e=>handle(e,true),onKeyUp:e=>handle(e,false),
+                children:result.last?"Última tecla · "+result.last.replace(/^(Key|Digit)/,""):"Pressione uma tecla aqui"}),
+            readouts.length>0&&d.jsxs("div",{className:"x98-rt-readout",children:[
+                d.jsx("small",{children:"Valores configurados no editor para a tecla testada"}),
+                d.jsx("dl",{children:readouts.map(([label,value])=>d.jsxs("div",{children:[d.jsx("dt",{children:label}),d.jsx("dd",{children:value})]},label))})
+            ]}),
+            d.jsxs("div",{className:"x98-options",children:[
+                action("Zerar rodada",()=>change(fresh)),
+                action("Mapa de uso",()=>heat(!showHeat),showHeat),
+                action(stream?"Parar gráfico":"Iniciar gráfico de curso",()=>toggle(!stream),stream,!device?.isOnline||!device?.磁轴||device.deviceType.connect!=="usb")]}),
+            showHeat&&d.jsx("div",{className:"x98-heat",children:rows.map((row,r)=>d.jsx("div",{children:row.split(" ").map(code=>{
+                const n=result.keys[code]||0;
+                return d.jsx("span",{title:code+" · "+n,"aria-label":code+" · "+n,
+                    style:n?{background:"rgba(255,213,51,"+(.25+.75*n/max)+")",color:n/max>.38?"#151618":"white"}:{},
+                    children:code.replace(/^(Key|Digit|Numpad|Arrow)/,"").slice(0,3)},code);
+            })},r))}),
+            showHeat&&d.jsx("p",{children:Object.entries(result.keys).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key,total])=>key+" × "+total).join(" · ")||"Nenhuma tecla registrada."}),
+            (stream||points)&&d.jsxs("div",{className:"x98-chart",children:[
+                d.jsx("p",{children:points?"Curso informado pelo driver · "+result.values.at(-1).toFixed(2).replace(".",",")+" mm":"Aguardando uma leitura de curso por USB. Pressione uma tecla."}),
+                d.jsx("svg",{viewBox:"0 0 480 100",role:"img","aria-label":"Curso magnético ao longo da rodada",children:
+                    d.jsx("polyline",{fill:"none",stroke:"#ffd633",strokeWidth:2,points})}),
+                d.jsx("small",{children:"Últimas 120 leituras do sinal de curso. O sinal não identifica a tecla nem mede latência."})]})
         ]})
     ]});
 }
+
 function ProfileX98Tab({text,isCurrent,onClick,vertical,abbreviation}){
     if(v.languageCode==="pt")text=({"Compartilhamento de efeito de luz":"Efeitos de luz","Compartilhamento de configuração":"Configurações do teclado","Participação macro":"Macros"})[text]||text;
     return d.jsxs("button",{type:"button",className:vertical?"x98-category":"x98-tab","data-slot":"button","aria-pressed":!!isCurrent,onClick,
@@ -727,22 +832,26 @@ function watchX98CommunityPage(state,request,isCurrent,apply){
         if(isCurrent())state.x98PageStatus="failed";
     });
 }
-function X98CommunityPageState({page,status,retry}){
+function X98CommunityPageState({page,status,retry,model}){
     const pt=v.languageCode==="pt";
     const message=status==="loading"?(pt?`Carregando página ${page}…`:`Loading page ${page}…`):
         status==="failed"?(pt?`Não foi possível carregar a página ${page}.`:`Could not load page ${page}.`):
+        model ? (pt?"Nenhum perfil compatível com o X98 HE.":"No compatible X98 HE profiles.") :
         (pt?"Nenhuma publicação nesta página.":"No posts on this page.");
     return d.jsxs("div",{className:"x98-community-page-state",children:[
         d.jsx("span",{role:"status",children:message}),
         status==="failed"&&d.jsx(ProfileX98Action,{size:"sm",onClick:retry,children:pt?"Tentar novamente":"Retry"})
     ]});
 }
-function X98Pager({items,page,total,seek,skip}){
+function X98Pager({items,page,total,seek,skip,compatible}){
     const pt=v.languageCode==="pt",[entry,setEntry]=h.useState("");
     const move=next=>{if(next!==page&&next>=1&&next<=total)seek(next);setEntry("")};
     h.useEffect(()=>setEntry(""),[page,total]);
     const step=delta=>d.jsx("button",{type:"button","aria-label":delta<0?(pt?"Página anterior":"Previous page"):(pt?"Próxima página":"Next page"),
         disabled:delta<0?page<=1:page>=total,onClick:()=>move(page+delta),children:d.jsx(X98Glyph,{path:delta<0?"m15 6-6 6 6 6":"m9 6 6 6-6 6"})});
+    if(compatible)return d.jsxs("nav",{className:"x98-pages","aria-label":pt?"Páginas de perfis compatíveis":"Compatible profile pages",children:[
+        step(-1),d.jsx("span",{"aria-current":"page",children:(pt?"Página ":"Page ")+page}),step(1)
+    ]});
     return d.jsxs("nav",{className:"x98-pages","aria-label":pt?"Paginação":"Pagination",children:[
         step(-1),...items.map((item,i)=>item.type==="page"?
             d.jsx("button",{type:"button","aria-current":item.page===page?"page":undefined,onClick:()=>move(item.page),children:item.page},"p"+item.page):
@@ -760,9 +869,34 @@ function X98Block({title,icon,children,extra=""}){
         d.jsxs("h2",{children:[d.jsx(X98Glyph,{path:icon,size:20}),title]}),children
     ]})
 }
+function checkpointX98(){
+    const key="x98-local-checkpoint-2964";
+    try{
+        const raw=localStorage.getItem("attackshark-x98he-profiles-v3");
+        if(!raw)return true;
+        const slots=JSON.parse(raw);
+        if(!Array.isArray(slots)||slots.length!==4)throw Error();
+        const previous=localStorage.getItem(key);
+        if(previous && JSON.stringify(JSON.parse(previous).slots)===raw)return true;
+        localStorage.setItem(key,JSON.stringify({slots,at:Date.now()}));
+        return true;
+    }catch{
+        xe.error("Não foi possível guardar as cópias locais antes da mudança. Exporte seus perfis e confira o espaço livre.",v.toastOptions);
+        return false;
+    }
+}
 function X98Prefs({strings:t,version,firmware,update,upgrade,checking,start,setStart,hide,extra}){
     const pt=v.languageCode==="pt";
     const [tray,setTray]=h.useState(()=>localStorage.getItem("isAutoHide")==="true");
+    let checkpoint;
+    try{
+        const saved=JSON.parse(localStorage.getItem("x98-local-checkpoint-2964"));
+        if(Number.isFinite(saved?.at)&&saved?.slots?.length===4)checkpoint=new Intl.DateTimeFormat(pt?"pt-BR":"en",{dateStyle:"short",timeStyle:"short"}).format(saved.at);
+    }catch{}
+    const updatePrompt=fn=>()=>{
+        if(window.confirm("Uma atualização pode substituir a modificação. Já criou um backup dos perfis? OK para continuar ou Cancelar para abrir Backup dos perfis.")){if(checkpointX98())fn()}
+        else openX98ProfilePage(undefined,"backups");
+    };
     const row=(key,value,label,onClick,disabled)=>d.jsxs("div",{className:"x98-version",children:[
         d.jsx("span",{children:key}),d.jsx("strong",{children:value||"—"}),
         label&&d.jsx("button",{className:"x98-action",type:"button",onClick,disabled,children:label})
@@ -772,8 +906,15 @@ function X98Prefs({strings:t,version,firmware,update,upgrade,checking,start,setS
     return d.jsxs("div",{className:"x98-workspace",children:[d.jsxs("div",{className:"x98-page-body",children:[
         d.jsx("h1",{children:pt?"Configurações":"Settings"}),
         d.jsxs(X98Block,{title:pt?"Versões e atualizações":t.更新,icon:"M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",children:[
-            row(t.驱动版本,version,t.检查更新,update),row(t.固件版本,firmware,checking?t.获取中:pt?"Atualizar firmware":t.固件升级,upgrade,checking),
+            row(t.驱动版本,version,t.检查更新,updatePrompt(update)),row(t.固件版本,firmware,checking?t.获取中:pt?"Atualizar firmware":t.固件升级,updatePrompt(upgrade),checking),
+            row("X98 HE Profiles","__X98_RELEASE__ · Driver __X98_OEM__","Backup dos perfis",()=>openX98ProfilePage(undefined,"backups")),
             extra&&row(t.IOT版本,extra)
+        ]}),
+        d.jsxs(X98Block,{title:pt?"Teclado e perfis":"Keyboard and profiles",icon:"M3 5h18v14H3zM6 10h.1m3 0h.1m3 0h.1m3 0h.1m3 0h.1M8 15h8",children:[
+            checkpoint&&row(pt?"Cópia pré-atualização":"Before update",checkpoint,pt?"Ver histórico":"History",()=>openX98ProfilePage(undefined,"history")),
+            row("Conexão",v.getCurrentDevice()?.deviceType?.connect==="usb"?"USB":"Verificar cabo","Diagnóstico USB",()=>openX98ProfilePage(undefined,"diagnostics")),
+            row("Teclado","X98 HE","Testar teclas",openX98KeyTest,!v.getCurrentDevice()?.isOnline),
+            row("Perfis automáticos",window.x98SwitchService?.read().enabled?"Ligados":"Desligados","Por aplicativo",()=>openX98ProfilePage(undefined,"auto"))
         ]}),
         d.jsxs(X98Block,{title:pt?"Inicialização e janela":t.启动选项,icon:"M4 4h16v12H4zM8 20h8M12 16v4",children:[
             toggle(pt?"Iniciar com o Windows":t.开机启动,start,setStart),
@@ -800,6 +941,17 @@ function X98Account({strings:t,user,fields,setters,waiting,login,logout,submit})
         finally{setBusy(false)}
     };
     h.useEffect(()=>{if(!user){setters.forEach(set=>set(""));setVisible([false,false,false])}},[user?.email]);
+    h.useEffect(()=>{
+        if(user && window.x98AfterLogin>Date.now()){
+            window.x98AfterLogin=0;
+            try{
+                const resume=window.x98LoginImport;
+                window.x98LoginImport=undefined;
+                if(resume)openX98ProfilePage(undefined,resume);
+                else openX98Community("arts");
+            }catch(err){xe.error(err.message,v.toastOptions)}
+        }
+    },[user]);
     const person="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2";
     const view=(i)=>d.jsxs("div",{className:"x98-field",children:[
         d.jsx("label",{htmlFor:"x98-pw-"+i,children:names[i]}),
@@ -815,10 +967,12 @@ function X98Account({strings:t,user,fields,setters,waiting,login,logout,submit})
     ]},i);
     return d.jsx("div",{className:"x98-workspace",children:d.jsxs("div",{className:"x98-page-body",children:[
         d.jsx("h1",{children:pt?"Minha conta":"Account"}),
+        d.jsx("p",{className:"x98-local-note",children:pt?"As publicações são públicas. As cópias do PC não são sincronizadas com a conta. Para trocar de computador, use Perfis → Backup.":"Community posts are public. Local profiles are not synced to your account. Use Profiles → Backup to move them."}),
         user?d.jsxs("div",{className:"x98-account-grid",children:[
             d.jsxs(X98Block,{title:pt?"Dados da conta":t.个人信息,icon:person,children:[
                 d.jsxs("dl",{children:[d.jsx("dt",{children:pt?"Apelido":t.账户昵称}),d.jsx("dd",{children:user.name||"—"}),
                     d.jsx("dt",{children:pt?"E-mail":t.当前登陆邮箱}),d.jsx("dd",{children:user.email||"—"})]}),
+                d.jsx("button",{type:"button",className:"x98-action",disabled:locked,onClick:()=>openX98Community("arts"),children:"Minhas publicações"}),
                 d.jsx("button",{type:"button",className:"x98-action",disabled:locked,onClick:()=>run(logout),children:pt?"Sair da conta":t.退出登录})
             ]}),
             d.jsx(X98Block,{title:t.修改密码,icon:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",children:[
@@ -857,16 +1011,66 @@ function X98MacroEmpty(){
         d.jsx("strong",{children:pt?"Nenhuma macro salva":"No saved macros"}),
         d.jsx("p",{children:pt?"Use Nova macro para começar ou escolha uma na Comunidade.":"Create a macro or pick one from the community."})]})
 }
-function X98MacroHint({count,recording}){
-    const pt=v.languageCode==="pt";
+const x98Drafts=new WeakMap();
+function X98MacroHint({count,recording,macro}){
+    const dev=v.getCurrentDevice(), ref=h.useRef(null);
+    const [,refresh]=h.useReducer(n=>n+1,0);
+    const account=v.currentUser;
+    const saved=dev&&x98Drafts.get(dev);
+    const draft=saved?.account===account?saved?.draft:null;
+    const events=macro?.event??[];
+    const duration=events.reduce((sum,e)=>sum+(e.type==="delay"?(Number(e.delay)||0):0),0);
+    const longPauses=events.filter(item=>item.type==="delay"&&Number(item.delay)>=1000).length;
+    let elapsed=0;
+    const stash=()=>{
+        if(!dev||!macro?.event?.length)return;
+        const copy=JSON.parse(JSON.stringify(macro));
+        copy.event=copy.event.filter(e=>e.type!=="editing");
+        if(copy.event.length)x98Drafts.set(dev,{account,draft:copy});
+    };
+    const latest=h.useRef(stash);
+    h.useEffect(()=>{latest.current=stash});
+    h.useEffect(()=>()=>latest.current(),[dev,macro?.id]);
+    const restore=()=>{
+        if(!draft||!macro||recording)return;
+        if(!window.confirm("Carregar o rascunho de “"+draft.name+"” no editor atual? Salve a macro para confirmar."))return;
+        macro.event=JSON.parse(JSON.stringify(draft.event));
+        for(const field of ["loopTime","type","delay"])if(draft[field]!=null)macro[field]=draft[field];
+        refresh();
+    };
+    const action=(text,click,disabled=false)=>d.jsx("button",{type:"button",className:"x98-action",disabled,onClick:click,children:text},text);
     return d.jsxs("div",{className:"x98-macro-hint",children:[
-        d.jsx("strong",{children:count+" "+(pt?count===1?"evento":"eventos":count===1?"event":"events")}),
-        recording?(pt?"Gravando…":"Recording…"):count?(pt?"Salve para manter as alterações.":"Save to keep your changes."):(pt?"Grave uma sequência ou adicione eventos.":"Record a sequence or add events.")
-    ]})
+        d.jsx(X98EditorSlot,{}),d.jsx("strong",{children:recording?"Gravando…":count+" eventos · "+duration+" ms em pausas"}),
+        action("Revisar",()=>ref.current.showModal(),recording||!count),
+        action("Guardar rascunho",()=>{stash();refresh()},!count||recording),
+        draft&&action("Recuperar rascunho",restore,recording||!macro),
+        d.jsxs("dialog",{ref,className:"x98-lab-dialog","aria-label":"Prévia da macro",children:[
+            d.jsxs("div",{className:"x98-lab-dialog-head",children:[d.jsx("h2",{children:macro?.name||"Macro"}),action("Fechar",()=>ref.current.close())]}),
+            d.jsx("p",{children:count+" eventos · "+duration+" ms de pausas por ciclo · "+((macro?.loopTime??1)===1?"1 repetição configurada":macro.loopTime+" repetições configuradas")}),
+            d.jsx("p",{children:"Prévia sem execução. Salve a macro para manter as mudanças."}),
+            longPauses>0&&d.jsx("p",{className:"x98-macro-long",children:"Pausas de 1 segundo ou mais · "+longPauses}),
+            d.jsx("div",{className:"x98-event-list",tabIndex:0,"aria-label":"Sequência da macro",children:
+                d.jsxs("table",{children:[
+                    d.jsx("thead",{children:d.jsxs("tr",{children:["Etapa","Ação","Tecla ou pausa","Tempo acumulado"].map(label=>d.jsx("th",{scope:"col",children:label},label))})}),
+                    d.jsx("tbody",{children:events.map((item,i)=>{
+                        const delay=item.type==="delay",ms=delay?Number(item.delay)||0:0;
+                        elapsed+=ms;
+                        return d.jsxs("tr",{className:ms>=1000?"x98-macro-long":"",children:[
+                            d.jsx("td",{children:i+1}),
+                            d.jsx("td",{children:delay?"Aguardar":typeof item.isDown==="boolean"?(item.isDown?"Pressionar":"Soltar"):String(item.type??"Evento")}),
+                            d.jsx("td",{children:delay?ms+" ms":String(item.keyCode??item.button??item.type).replace(/^(Key|Digit)/,"")}),
+                            d.jsx("td",{children:elapsed+" ms"})
+                        ]},i);
+                    })})
+                ]})
+            })
+        ]})
+    ]});
 }
+
 function ProfileX98Reset(){
     const ref=h.useRef(null),pending=h.useRef(null),pt=v.languageCode==="pt";
-    const title=pt?"Restaurar padrões de fábrica":"Restore factory defaults";
+    const title=pt?"Restaurar teclado de fábrica":"Factory-reset keyboard";
     const open=()=>{
         if(v.宏编辑.isRecord!=="stop"||!v.getCurrentDevice()?.isOnline)return;
         pending.current=v.getCurrentDevice();
@@ -879,14 +1083,14 @@ function ProfileX98Reset(){
         if(!original?.isOnline||original!==v.getCurrentDevice()||v.宏编辑.isRecord!=="stop"){
             xe.error(pt?"O teclado mudou. A restauração foi cancelada.":"Keyboard changed. Reset canceled.",v.toastOptions);return
         }
-        v.恢复出厂设置()
+        if(checkpointX98())v.恢复出厂设置()
     };
     h.useEffect(()=>bindX98Backdrop(ref.current,()=>ref.current.close()),[]);
     return d.jsxs(h.Fragment,{children:[
         d.jsx("button",{type:"button",className:"x98-reset",disabled:!v.getCurrentDevice()?.isOnline||v.宏编辑.isRecord!=="stop",onClick:open,children:title}),
         d.jsxs("dialog",{className:"x98-warning",ref,role:"alertdialog","aria-labelledby":"x98-reset-title","aria-describedby":"x98-reset-info",children:[
             d.jsx("h2",{id:"x98-reset-title",children:title+"?"}),
-            d.jsx("p",{id:"x98-reset-info",children:pt?"Os ajustes gravados no X98 HE serão substituídos. Exporte os perfis que deseja manter antes de continuar.":"Saved X98 HE settings will be replaced. Export profiles you want to keep before continuing."}),
+            d.jsx("p",{id:"x98-reset-info",children:pt?"Este reset afeta os quatro slots e os ajustes gerais do teclado. Para restaurar um único slot, use o menu dele em Perfis.":"This resets all four slots and the keyboard's global settings. To reset one slot, use its menu in Keyboard profiles."}),
             d.jsxs("div",{children:[d.jsx("button",{type:"button",onClick:()=>ref.current.close(),children:pt?"Cancelar":"Cancel"}),d.jsx("button",{type:"button",onClick:reset,children:pt?"Restaurar teclado":"Reset keyboard"})]})
         ]})
     ]})
@@ -894,6 +1098,109 @@ function ProfileX98Reset(){
 const x98LayersPath="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5";
 function X98Glyph({path,size=18}){
     return d.jsx("svg",{width:size,height:size,viewBox:"0 0 24 24",stroke:"currentColor",fill:"none",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true,children:d.jsx("path",{d:path})})
+}
+function x98PublicationColumns(columns,own,remove,actions){
+    const pt=v.languageCode==="pt";
+    const format=new Intl.DateTimeFormat(pt?"pt-BR":"en",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    const profile={key:"fileName",title:pt?"Perfil":"Profile",width:"minmax(165px,1fr)",render:(_,row)=>{
+        const {title,description}=row.image.bit_image;
+        return d.jsxs("div",{className:"x98-publication-name",children:[
+            d.jsx("strong",{title,children:title}),
+            description&&d.jsx("small",{title:description,children:description}),
+            d.jsx("small",{children:pt?"Público na Comunidade":"Public in Community"})
+        ]});
+    }};
+    const time={key:"time",title:pt?"Publicado em":"Published",width:"156px",render:(_,row)=>{
+        const timestamp=Number(row.image.bit_image.create_at?.secs_since_epoch)*1000;
+        return Number.isFinite(+new Date(timestamp))?format.format(timestamp):"—";
+    }};
+    const apply={key:"x98apply",title:pt?"Teclado":"Keyboard",width:"156px",
+        render:(_,row)=>d.jsx(X98CommunityImportButton,{row})};
+    const metadata=columns.filter(c=>c.key==="downloads"||(!own&&c.key==="author"));
+    return [profile,time,...metadata,apply,...(own?remove:actions)];
+}
+function X98CommunityImportButton({row}){
+    const pt=v.languageCode==="pt",label=pt?"Usar no slot ativo":"Use in active slot";
+    const name=row.image.bit_image.title;
+    return d.jsx("button",{type:"button",className:"x98-community-action x98-apply-profile",
+        "aria-label":label+" · "+name,children:label,onClick:()=>{
+            try{openX98Publication(row)}
+            catch(error){xe.error(error.message,v.toastOptions)}
+        }
+    });
+}
+function X98CommunityDownloadButton({name,download}){
+    const [busy,setBusy]=h.useState(false),pt=v.languageCode==="pt";
+    const label=pt?"Baixar":"Download";
+    return d.jsx("button",{type:"button",className:"x98-community-action",disabled:busy,"aria-label":label+" "+name,children:busy?(pt?"Baixando…":"Downloading…"):label,onClick:async()=>{
+        setBusy(true);
+        try{await download()}catch{xe.error(pt?"Falha ao baixar. Tente novamente.":"Download failed. Try again.",v.toastOptions)}
+        finally{setBusy(false)}
+    }});
+}
+function X98EffectPreview({effect,data,disabled}){
+    const ref=h.useRef(null),panel=h.useRef(null),legend=h.useRef(null);
+    const [loading,setLoading]=h.useState(false);
+    const pt=v.languageCode==="pt";
+    if(!data||!["LightWave","LightNeon","LightBreath","LightRaindrop","LightSnake","LightLineWave"].includes(effect))return null;
+    const show=async()=>{
+        const device=v.getCurrentDevice();
+        const index=device?.KB改键设置?.当前按键层;
+        const settings={type:effect,bright:data.亮度_value,speed:data.速度_value,option:data.option_value??0,
+            dazzle:data.color_type==="炫彩",rgb:data.color_value??0xffffff};
+        setLoading(true);
+        try{
+            const {previewX98Effect}=await import("./perfis-x98he.mjs");
+            if(!ref.current||device!==v.getCurrentDevice()||index!==device?.KB改键设置?.当前按键层)return;
+            previewX98Effect(panel.current,legend.current,settings);
+            ref.current.showModal();
+        }catch{xe.error(pt?"Prévia indisponível para este efeito.":"Preview unavailable.",v.toastOptions)}
+        finally{if(ref.current)setLoading(false)}
+    };
+    return d.jsxs(d.Fragment,{children:[
+        d.jsx("button",{type:"button",className:"x98-action","aria-haspopup":"dialog",disabled:disabled||loading,onClick:show,
+            children:loading?"…":pt?"Simular efeito":"Preview effect"}),
+        d.jsxs("dialog",{ref,className:"x98-lab-dialog x98-simulation","aria-label":pt?"Prévia de iluminação":"Lighting preview",
+            onClose:()=>{panel.current?.replaceChildren()},children:[
+            d.jsxs("div",{className:"x98-lab-dialog-head",children:[
+                d.jsx("h2",{children:pt?"Prévia de iluminação":"Lighting preview"}),
+                d.jsx("button",{type:"button",className:"x98-action",onClick:()=>ref.current.close(),children:pt?"Fechar":"Close"})]}),
+            d.jsx("div",{ref:panel,"data-board":""}),
+            d.jsx("div",{className:"x98-board-label",children:d.jsx("span",{ref:legend,"data-effect":""})}),
+            d.jsx("p",{children:pt?"A simulação não envia comandos ao teclado. A velocidade e as cores são aproximadas.":"Simulated colors and speed. No keyboard commands are sent."})
+        ]})
+    ]});
+}
+function ProfileX98LightParameters({effect,data,labels,disabled}){
+    const [,render]=h.useReducer(value=>value+1,0);
+    const id=h.useId(),pt=v.languageCode==="pt";
+    if(!data)return null;
+    const fields=[
+        {key:"bright",label:labels.灯光亮度,maxKey:"亮度_max",valueKey:"亮度_value",low:labels.暗,high:labels.亮},
+        {key:"speed",label:labels.灯光速度,maxKey:"速度_max",valueKey:"速度_value",low:labels.慢,high:labels.快}
+    ];
+    const choices=(data.option_arr??[]).flatMap((name,value)=>name?[{name:labels[name]||name,value}]:[]);
+    const change=(field,value)=>{data[field]=value;render()};
+    return d.jsxs("div",{className:"x98-light-controls-fields",children:[
+        ...fields.map(({key,label,maxKey,valueKey,low,high})=>{
+            const max=data[maxKey]||0,value=Math.min(max,Math.max(0,data[valueKey]||0)),control=id+"-"+key;
+            return d.jsxs("div",{className:"x98-light-range",children:[
+                d.jsxs("div",{className:"x98-light-field-title",children:[
+                    d.jsx("label",{htmlFor:control,children:label}),
+                    d.jsx("span",{"aria-hidden":true,children:value+" / "+max})
+                ]}),
+                d.jsx("input",{type:"range",id:control,min:0,max,step:1,value,disabled:disabled||!max,
+                    onChange:event=>change(valueKey,Number(event.currentTarget.value))}),
+                d.jsxs("div",{className:"x98-light-range-ends","aria-hidden":true,children:[d.jsx("span",{children:low}),d.jsx("span",{children:high})]})
+            ]},key);
+        }),
+        choices.length>0&&d.jsxs("div",{className:"x98-light-variation",children:[
+            d.jsx("span",{className:"x98-light-field-title",children:pt?"Variação":labels.灯光播放模式}),
+            d.jsx(X98Picker,{kind:"variation",title:pt?"Variação":labels.灯光播放模式,items:choices,
+                current:data.option_value,disabled,onSelect:value=>change("option_value",value)})
+        ]}),
+        effect&&d.jsx(X98EffectPreview,{effect,data,disabled})
+    ]});
 }
 function mountX98Picker(host){
     const root=H_.createRoot(host);
@@ -981,22 +1288,24 @@ function bindX98Backdrop(dialog,dismiss){
 function ProfileX98Current(){
     const [,refresh]=h.useReducer(n=>n+1,0);
     h.useEffect(()=>{
-        const events=["attackshark-x98he-alias-change","attackshark-x98he-profile-confirmed","attackshark-x98he-reset"];
+        const events=["x98-rules","attackshark-x98he-alias-change","attackshark-x98he-profile-confirmed","attackshark-x98he-reset"];
+
         for(const event of events)window.addEventListener(event,refresh);
         return()=>{for(const event of events)window.removeEventListener(event,refresh)};
     },[]);
     const device=v.getCurrentDevice(),index=device?.KB改键设置?.当前按键层,pt=v.languageCode==="pt";
     const [pending,setPending]=h.useState(false);
+    const confirmed=device&&x98ConfirmedSlots.get(device);
     if(!device?.isOnline||!Number.isInteger(index)||index<0||index>3)return null;
     const items=Array.from({length:4},(_,i)=>({value:i,name:profileX98LocalLabel(i,(pt?"Perfil ":"Profile ")+(i+1))}));
     const change=async next=>{
         if(pending||v.宏编辑.isRecord!=="stop")return;
         const panel=document.querySelector(".attackshark-slots");
         if(panel){
-            const button=panel.querySelector('[data-activate="'+next+'"]');
-            if(!button||button.disabled||panel.getAttribute("aria-busy")==="true"){
+            const event=new CustomEvent("x98-select-request",{detail:next,cancelable:true});
+            if(panel.dispatchEvent(event)){
                 xe.error(pt?"Aguarde o fim da operação em Perfis.":"Please wait for Profiles to finish.",v.toastOptions);
-            }else button.click();
+            }
             return;
         }
         setPending(true);
@@ -1007,7 +1316,7 @@ function ProfileX98Current(){
         }catch(err){xe.error(err.message,v.toastOptions)}
         finally{setPending(false)}
     };
-    return d.jsx(X98Picker,{kind:"profile",title:pt?"Perfil ativo":"Active profile",caption:pending?(pt?"Ativando…":"Activating…"):"Slot "+(index+1),items,current:index,
+    return d.jsx(X98Picker,{kind:"profile",title:pt?"Perfil ativo":"Active profile",caption:pending?(pt?"Ativando…":"Activating…"):(window.x98SwitchService?.read().enabled?"Auto · ":confirmed===index?(pt?"Em uso · ":"Active · "):"Slot ")+(index+1),items,current:index,
         disabled:pending||v.宏编辑.isRecord!=="stop"||device.deviceType.other?.isLayerSelectionDisabledOnDriver||v.isLoading,
         manage:v.currentHomePageIndex===x98LocalPageIndex?null:()=>openX98ProfilePage(),onSelect:change})
 }
@@ -1151,7 +1460,7 @@ async function processX98Snapshot(driver){
             if(!Array.isArray(modes)||!modes.length||modes.length>128){
                 throw new Error("O teclado não retornou a tabela magnética.");
             }
-            return modes;
+            return x98PhysicalModes(dev,modes);
         });
         const rate=await dev.getReportRate?.();
         const reportRate=Number.isInteger(rate)&&rate>0&&rate<=8000?rate:undefined;
@@ -1169,7 +1478,7 @@ async function observeX98Step(request,phase,action){
     const start=performance.now();
     try{
         const result=await action();
-        request.progress?.(phase,"ok",performance.now()-start);
+        request.progress?.(phase,phase==="mapping"&&request.mappingUnverified?"accepted":"ok",performance.now()-start);
         return result;
     }catch(error){
         request.progress?.(phase,request.mayHaveWritten?"unknown":"failed",performance.now()-start);
@@ -1177,6 +1486,7 @@ async function observeX98Step(request,phase,action){
     }
 }
 function requestX98Restore(device,index,profile,progress){
+    if(Number(device?.deviceType?.id)!==2964||!Number.isInteger(index)||index<0||index>=4)return Promise.reject(new Error("Selecione um slot do X98 HE."));
     if(device.deviceType.connect!=="usb"||!device.isOnline)return Promise.reject(new Error("Conecte o X98 HE por USB para restaurar."));
     if(x98RestoreRequests.has(device)||x98SnapshotRequests.has(device)||x98LightingRequests.has(device))return Promise.reject(new Error("Aguarde a operação USB em andamento."));
     return new Promise((resolve,reject)=>{
@@ -1190,13 +1500,81 @@ function requestX98Restore(device,index,profile,progress){
         x98RestoreRequests.set(device,request);
     });
 }
+// The X98 transport includes reserved matrix entries (HID 0). They aren't keys:
+// the last two top-dead-zone bytes, for example, change between reads.
+function x98PhysicalModes(dev,modes){
+    if(!Array.isArray(modes)||!dev.defaultMatrix?.length||dev.defaultMatrix.length%4)throw new Error("Matriz magnética indisponível.");
+    const keys=modes.filter(key=>key.original!==0);
+    const expected=new Set(),counts=new Map();
+    for(let i=0;i<dev.defaultMatrix.length;i+=4){
+        // Mirror getMultiMagnetismInfo (extended HIDs are packed 32-bit values).
+        const [a,b,c,d]=dev.defaultMatrix.slice(i,i+4);
+        const hid=a===0&&b===0&&d===0?c:(a<<24|b<<16|c<<8|d);
+        if(hid===0)continue;
+        const index=counts.get(hid)??0;
+        expected.add(hid+":"+index);
+        counts.set(hid,index+1);
+    }
+    if(!keys.length||keys.length!==expected.size||!keys.every(key=>expected.delete(key.original+":"+key.index))){
+        throw new Error("A leitura magnética não identificou todas as teclas físicas do X98 HE.");
+    }
+    return keys;
+}
+function x98FactorySlotProfile(dev,modes){
+    const keys=x98PhysicalModes(dev,modes);
+    const base=Zi.matrixToConfigs(dev.defaultMatrix,dev.defaultMatrix);
+    const empty=Zi.matrixToConfigs(dev.defaultMatrix,new Array(dev.defaultMatrix.length).fill(0));
+    const travel=dev.deviceType.other?.travelSetting?.travel;
+    const magnetismModes=keys.map(({original,index,轴体})=>({
+        original,index,轴体,mode:"normal",option:"normal",travel:travel?.downDefault??2,liftTravel:travel?.default??2.8,
+        deadZoneTravel:.3,topDeadZoneTravel:dev.get支持顶部死区?.()===false?undefined:.3,
+        fire:false,firePressTravel:0,fireLiftTravel:0
+    }));
+    // Prefer a stable readback taken immediately after a confirmed hardware reset.
+    const firmware=dev.deviceType.version?.usb;
+    if(firmware){
+        try{
+            const ref=JSON.parse(localStorage.getItem("x98-factory-light-2964"));
+            if(ref?.firmware===firmware && Array.isArray(ref.magnetic)){
+                const recorded=x98PhysicalModes(dev,ref.magnetic);
+                const fields=["travel","liftTravel","deadZoneTravel","topDeadZoneTravel"];
+                const valid=recorded.every((key,i)=>key.option==="normal"&&key.fire===false&&
+                    key.original===keys[i].original&&key.index===keys[i].index&&key.轴体===keys[i].轴体&&
+                    fields.every(field=>magnetismModes[i][field]===undefined||
+                        (Number.isFinite(key[field])&&key[field]>=0&&key[field]<=5)));
+                if(valid)for(const [i,key] of recorded.entries()){
+                    for(const field of fields)if(magnetismModes[i][field]!==undefined)magnetismModes[i][field]=key[field];
+                }
+            }
+        }catch{/* Older installations have no factory capture. */}
+    }
+    return {value:base,configValuesForAllSonProfiles:[base,empty,empty,empty],magnetismModes};
+}
+function verifyX98Magnetic(dev,expected,readback){
+    const actual=new Map(x98PhysicalModes(dev,readback).map(mode=>[mode.original+":"+mode.index,mode]));
+    const fields={travel:"acionamento",liftTravel:"retorno",deadZoneTravel:"zona morta",
+        topDeadZoneTravel:"zona morta superior",firePressTravel:"pressão RT",fireLiftTravel:"retorno RT"};
+    for(const saved of expected){
+        if(saved.original===0)continue;
+        const got=actual.get(saved.original+":"+saved.index);
+        const fail=field=>{throw new Error("Tecla "+x98KeyLabel(saved.original)+" (HID "+saved.original+") sem confirmação de "+field+".")};
+        if(!got||got.option!==saved.option)fail("modo");
+        if(typeof saved.fire==="boolean"&&Boolean(got.fire)!==saved.fire)fail("Rapid Trigger");
+        for(const [field,label] of Object.entries(fields)){
+            if(typeof saved[field]!=="number")continue;
+            if(field==="topDeadZoneTravel"&&dev.get支持顶部死区?.()===false)continue;
+            if(!Number.isFinite(got[field])||Math.abs(got[field]-saved[field])>.011)fail(label);
+        }
+    }
+}
 async function processX98Restore(driver){
     const device=driver.dj;
     const request=x98RestoreRequests.get(device);
     if(!request||request.started||device.按键修改动作||
         device.读取设备状态事件!=="none_调用结束"||device.恢复默认状态事件!=="none_调用结束")return;
     request.started=true;
-    const {index,profile}=request;
+    const {index}=request;
+    let {profile}=request, currentModes;
     const dev=driver.dev;
     const checkSlot=()=>{
         if(request.expired||v.getCurrentDevice()!==device||!device.isOnline||device.KB改键设置.当前按键层!==index){
@@ -1208,6 +1586,10 @@ async function processX98Restore(driver){
             checkSlot();
             if(await dev.getCurrentProfile()!==index)throw new Error("O teclado não confirmou o slot selecionado.");
         });
+        if(profile===null){
+            currentModes=await observeX98Step(request,"magneticPlan",()=>readX98Magnetic(dev));
+            profile=x98FactorySlotProfile(dev,currentModes??[]);
+        }
         const layers=[profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)].map((configs,sonProfile)=>({
             profile:index,sonProfile,configs:structuredClone(configs)
         }));
@@ -1224,12 +1606,12 @@ async function processX98Restore(driver){
         }
         let modes;
         if(profile.magnetismModes.length){
-            modes=await observeX98Step(request,"magnetic",async()=>{
+            modes=await observeX98Step(request,"magneticPlan",async()=>{
                 checkSlot();
-                const saved=new Map(profile.magnetismModes.map(mode=>[mode.original+":"+mode.index,mode]));
-                const current=await readX98Magnetic(dev);
+                const saved=new Map(profile.magnetismModes.filter(key=>key.original!==0).map(mode=>[mode.original+":"+mode.index,mode]));
+                const current=currentModes??await readX98Magnetic(dev);
                 if(!Array.isArray(current)||!current.length)throw new Error("Não foi possível ler os ajustes magnéticos do teclado.");
-                const available=new Set(current.map(mode=>mode.original+":"+mode.index));
+                const available=new Set(x98PhysicalModes(dev,current).map(mode=>mode.original+":"+mode.index));
                 if([...saved.keys()].some(key=>!available.has(key)))throw new Error("O mapa magnético do backup não corresponde ao teclado conectado.");
                 return current.map(mode=>saved.get(mode.original+":"+mode.index)??mode);
             });
@@ -1237,12 +1619,16 @@ async function processX98Restore(driver){
         await observeX98Step(request,"mapping",async()=>{
             for(const layer of layers){
                 checkSlot();
+                if(await dev.getCurrentProfile()!==index)throw new Error("O slot mudou antes de gravar a camada "+(layer.sonProfile+1)+".");
+                checkSlot();
                 request.mayHaveWritten=true;
                 if(!await dev.setKeyConfig(layer.configs,index,layer.sonProfile)){
                     throw new Error("O teclado recusou a gravação de uma camada de teclas.");
                 }
+                request.progress?.("mapping"+(layer.sonProfile+1),"accepted",0);
             }
-            if(typeof dev._getKeyMatrix==="function"&&typeof dev._configsToMatrix==="function"){
+            request.mappingUnverified=typeof dev._getKeyMatrix!=="function"||typeof dev._configsToMatrix!=="function";
+            if(!request.mappingUnverified){
                 for(const layer of layers){
                     checkSlot();
                     const expected=await dev._configsToMatrix(layer.configs);
@@ -1250,6 +1636,7 @@ async function processX98Restore(driver){
                     if(!expected?.length||!actual||expected.some((value,i)=>value!==actual[i])){
                         throw new Error("O teclado devolveu mapeamentos diferentes na camada "+(layer.sonProfile+1)+".");
                     }
+                    request.progress?.("mapping"+(layer.sonProfile+1),"ok",0);
                 }
             }
         });
@@ -1257,17 +1644,14 @@ async function processX98Restore(driver){
             await observeX98Step(request,"magnetic",async()=>{
                 checkSlot();
                 if("上一笔的磁轴数据" in dev)dev.上一笔的磁轴数据={};
+                if(await dev.getCurrentProfile()!==index)throw new Error("O teclado mudou de slot antes da gravação magnética.");
+                checkSlot();
                 if(!await dev.setMultiMagnetismInfo(modes))throw new Error("O teclado recusou os ajustes magnéticos.");
-                const actual=new Map((await readX98Magnetic(dev)??[]).map(mode=>[mode.original+":"+mode.index,mode]));
-                for(const saved of profile.magnetismModes){
-                    const got=actual.get(saved.original+":"+saved.index);
-                    const values=["travel","liftTravel","deadZoneTravel","firePressTravel","fireLiftTravel"];
-                    if(!got||got.option!==saved.option||
-                        (typeof saved.fire==="boolean"&&Boolean(got.fire)!==saved.fire)||
-                        values.some(field=>typeof saved[field]==="number"&&typeof got[field]==="number"&&Math.abs(got[field]-saved[field])>.011)){
-                        throw new Error("A leitura do teclado divergiu do backup magnético.");
-                    }
-                }
+                const readback=await readX98Magnetic(dev);
+                checkSlot();
+                if(await dev.getCurrentProfile()!==index)throw new Error("O slot mudou durante a conferência magnética.");
+                verifyX98Magnetic(dev,profile.magnetismModes,readback);
+                modes=readback;
             });
         }
         checkSlot();
@@ -1290,8 +1674,8 @@ async function processX98Restore(driver){
         request.resolve();
     }catch(error){
         if(request.mayHaveWritten){
-            request.reject(Object.assign(new Error("A gravação pode ter sido parcial. Leia o slot antes de repetir. "+error.message),{outcomeUnknown:true}));
-        }else request.reject(error);
+            request.reject(Object.assign(new Error(error.message+" Confira o slot por USB antes de repetir."),{outcomeUnknown:true}));
+        }else request.reject(Object.assign(error,{outcomeUnknown:false}));
     }
     finally{
         clearTimeout(request.timeout);
@@ -1312,52 +1696,161 @@ function requestX98Lighting(device,index,lighting){
         x98LightingRequests.set(device,{index,lighting,resolve,reject,timeout,started:false});
     });
 }
-async function processX98Lighting(driver){
+const x98SlotLightingKey="attackshark-x98he-slot-lighting-v1";
+const x98FactoryPending=new WeakMap();
+async function trackX98Reset(driver,send){
+    x98FactoryPending.delete(driver.dj);
+    const result=await driver.dev.reset(send);
+    if(send&&result===true&&Number(driver.dj.deviceType.id)===2964)x98FactoryPending.set(driver.dj,Date.now()+20000);
+    return result;
+}
+const x98ConfirmedSlots=new WeakMap();
+const x98LightingSlots=new WeakMap();
+const x98LightFields=["type","bright","speed","rgb","dazzle","option"];
+window.addEventListener("attackshark-x98he-reset",({detail:device})=>{
+    x98LightingSlots.delete(device);
+    localStorage.removeItem(x98SlotLightingKey);
+});
+function readX98SlotLighting(){
+    try{
+        const saved=JSON.parse(localStorage.getItem(x98SlotLightingKey));
+        return Array.isArray(saved)&&saved.length===4?saved:[null,null,null,null];
+    }catch{return [null,null,null,null]}
+}
+function saveX98SlotLighting(index,lighting,initialize=false){
+    const slots=readX98SlotLighting();
+    slots[index]=lighting;
+    localStorage.setItem(x98SlotLightingKey,JSON.stringify(initialize?slots.map(entry=>entry??lighting):slots));
+}
+function isX98LightingSlot(device,index){
+    return device===v.getCurrentDevice()&&device.isOnline&&device.deviceType.connect==="usb"&&
+        x98ConfirmedSlots.get(device)===index&&device.KB改键设置.当前按键层===index&&
+        device.恢复默认状态事件==="none_调用结束"&&device.读取设备状态事件==="none_调用结束";
+}
+async function verifyX98LightingSlot(driver,index){
+    if(!isX98LightingSlot(driver.dj,index)||await driver.dev.getCurrentProfile()!==index||!isX98LightingSlot(driver.dj,index)){
+        throw new Error("O teclado ou o slot ativo mudou durante a operação de iluminação.");
+    }
+}
+async function snapshotX98Lighting(dev,effect){
+    if(!effect)throw new Error("O teclado não retornou o estado do RGB.");
+    if(effect.type!=="LightUserPicture")return effect;
+    const picture=await readX98LightPicture(dev,effect.option);
+    const confirmation=await readX98LightPicture(dev,effect.option);
+    if(JSON.stringify(picture)!==JSON.stringify(confirmation))throw new Error("As duas leituras da pintura retornaram cores diferentes.");
+    return {...effect,picture};
+}
+async function writeX98Lighting(driver,index,settings){
+    const {dev,dj:device}=driver;
+    await verifyX98LightingSlot(driver,index);
+    if(settings.type!=="LightOff"&&!device.deviceType.lightLayout.types.some(mode=>mode.type===settings.type)){
+        throw new Error("O firmware não reconhece o efeito RGB deste perfil.");
+    }
+    const {picture,...effect}=settings;
+    if(picture){
+        const before=await readX98LightPicture(dev,effect.option);
+        if(before.length!==picture.length||before.some((key,i)=>key.hid!==picture[i].hid||key.index!==picture[i].index)){
+            throw new Error("A pintura por tecla não corresponde ao layout conectado.");
+        }
+        if(before.some((key,i)=>key.rgb!==picture[i].rgb)){
+            await verifyX98LightingSlot(driver,index);
+            if(!await dev.setLightPic(picture,effect.option))throw new Error("O teclado recusou a gravação da pintura.");
+            if(JSON.stringify(await readX98LightPicture(dev,effect.option))!==JSON.stringify(picture)){
+                throw new Error("As cores retornadas pelo teclado diferem da pintura salva.");
+            }
+        }
+    }
+    const fields=effect.type==="LightOff"?["type"]:x98LightFields;
+    const actual=await dev.getLightSetting();
+    if(!actual)throw new Error("O teclado não retornou o estado do RGB.");
+    let confirmed=actual;
+    if(fields.some(key=>actual[key]!==effect[key])){
+        await verifyX98LightingSlot(driver,index);
+        let accepted=false;
+        await driver.___checkChanges(actual,effect,async()=>{
+            accepted=isX98LightingSlot(device,index)&&Boolean(await dev.setLightSetting(effect));
+            if(accepted)await driver.getLight();
+        });
+        if(!accepted)throw new Error("O teclado recusou o efeito RGB ou mudou de slot.");
+        confirmed=await dev.getLightSetting();
+    }else if(x98LightFields.some(key=>driver.prevLight?.[key]!==actual[key])||device.light.lightType!==actual.type){
+        await driver.getLight();
+    }
+    if(!confirmed||fields.some(key=>confirmed[key]!==effect[key])){
+        throw new Error("O teclado retornou uma configuração RGB diferente da solicitada.");
+    }
+    await verifyX98LightingSlot(driver,index);
+    return picture?{...confirmed,picture}:confirmed;
+}
+async function syncX98SlotLighting(driver){
+    const device=driver.dj,index=x98ConfirmedSlots.get(device);
+    if(!Number.isInteger(index)||x98LightingSlots.get(device)===index||!isX98LightingSlot(device,index)||device.按键修改动作)return false;
+    x98LightingSlots.set(device,index);
+    try{
+        const saved=readX98SlotLighting()[index];
+        if(saved){
+            await writeX98Lighting(driver,index,saved);
+        }else{
+            await verifyX98LightingSlot(driver,index);
+            const lighting=await snapshotX98Lighting(driver.dev,await driver.dev.getLightSetting());
+            await verifyX98LightingSlot(driver,index);
+            saveX98SlotLighting(index,lighting,true);
+            const firmware=device.deviceType.version?.usb;
+            if(firmware && x98FactoryPending.get(device)>Date.now()){
+                x98FactoryPending.delete(device);
+                const check=await snapshotX98Lighting(driver.dev,await driver.dev.getLightSetting());
+                await verifyX98LightingSlot(driver,index);
+                if(JSON.stringify(lighting)===JSON.stringify(check)){
+                    const record={firmware,lighting:check};
+                    localStorage.setItem("x98-factory-light-2964",JSON.stringify(record));
+                    try{
+                        const read=async()=>x98PhysicalModes(driver.dev,await readX98Magnetic(driver.dev));
+                        const first=await read();
+                        await verifyX98LightingSlot(driver,index);
+                        const second=await read();
+                        await verifyX98LightingSlot(driver,index);
+                        if(JSON.stringify(first)===JSON.stringify(second)&&first.every(key=>key.option==="normal"&&!key.fire)){
+                            localStorage.setItem("x98-factory-light-2964",JSON.stringify({...record,magnetic:first}));
+                        }
+                    }catch{/* A missing magnetic reference leaves the driver's own defaults in use. */}
+                }
+            }
+        }
+    }catch(error){
+        if(isX98LightingSlot(device,index)){
+            await driver.getLight().catch(()=>{});
+            xe.error("RGB do slot "+(index+1)+": "+error.message,v.toastOptions);
+        }
+    }
+    return true;
+}
+async function canEditX98SlotLighting(driver,index){
     const device=driver.dj;
-    const request=x98LightingRequests.get(device);
+    if(!Number.isInteger(index)||device.deviceType.connect!=="usb")return true;
+    return isX98LightingSlot(device,index)&&await driver.dev.getCurrentProfile()===index&&isX98LightingSlot(device,index);
+}
+async function rememberX98SlotLighting(driver,index){
+    const device=driver.dj;
+    if(!Number.isInteger(index)||x98LightingSlots.get(device)!==index||!isX98LightingSlot(device,index))return;
+    try{
+        const lighting=await snapshotX98Lighting(driver.dev,await driver.dev.getLightSetting());
+        await verifyX98LightingSlot(driver,index);
+        saveX98SlotLighting(index,lighting);
+    }catch(error){
+        if(isX98LightingSlot(device,index))xe.error("RGB do slot "+(index+1)+": "+error.message,v.toastOptions);
+    }
+}
+async function processX98Lighting(driver){
+    const device=driver.dj,request=x98LightingRequests.get(device);
     if(!request||request.started||device.按键修改动作)return false;
     request.started=true;
+    const {index,lighting}=request;
     try{
-        if(!device.isOnline||device.KB改键设置.当前按键层!==request.index){
-            throw new Error("O teclado ou o slot ativo mudou durante a operação de iluminação.");
-        }
-        const settings=request.lighting;
-        if(settings){
-            if(settings.type!=="LightOff"&&!device.deviceType.lightLayout.types.some(mode=>mode.type===settings.type)){
-                throw new Error("O firmware não reconhece o efeito RGB deste arquivo.");
-            }
-            if(settings.picture){
-                const before=await readX98LightPicture(driver.dev,settings.option);
-                if(before.length!==settings.picture.length||before.some((key,i)=>key.hid!==settings.picture[i].hid||key.index!==settings.picture[i].index)){
-                    throw new Error("A pintura por tecla não corresponde ao layout conectado.");
-                }
-                if(!await driver.dev.setLightPic(settings.picture,settings.option)){
-                    throw new Error("O teclado recusou a gravação da pintura.");
-                }
-                const written=await readX98LightPicture(driver.dev,settings.option);
-                if(written.length!==settings.picture.length||written.some((key,i)=>key.hid!==settings.picture[i].hid||key.index!==settings.picture[i].index||key.rgb!==settings.picture[i].rgb)){
-                    throw new Error("As cores retornadas pelo teclado diferem da pintura salva.");
-                }
-            }
-            let accepted=true;
-            const {picture,...effect}=settings;
-            await driver.___checkChanges(driver.prevLight,effect,async()=>{
-                accepted=Boolean(await driver.dev.setLightSetting(effect));
-                if(accepted)await driver.getLight();
-            });
-            if(!accepted)throw new Error("O teclado recusou o efeito RGB.");
-        }
-        const actual=await driver.dev.getLightSetting();
-        if(!actual)throw new Error("O teclado não retornou o estado do RGB.");
-        if(settings&&["type","bright","speed","rgb","dazzle","option"].some(key=>actual[key]!==settings[key])){
-            throw new Error("O teclado retornou uma configuração RGB diferente da solicitada.");
-        }
-        if(actual.type==="LightUserPicture"&&!settings){
-            const picture=await readX98LightPicture(driver.dev,actual.option);
-            const confirmation=await readX98LightPicture(driver.dev,actual.option);
-            if(JSON.stringify(picture)!==JSON.stringify(confirmation))throw new Error("As duas leituras da pintura retornaram cores diferentes.");
-            actual.picture=picture;
-        }
+        await verifyX98LightingSlot(driver,index);
+        const actual=lighting?await writeX98Lighting(driver,index,lighting):
+            await snapshotX98Lighting(driver.dev,await driver.dev.getLightSetting());
+        await verifyX98LightingSlot(driver,index);
+        if(lighting)saveX98SlotLighting(index,actual);
         request.resolve(actual);
     }catch(error){
         request.reject(error);
@@ -1432,7 +1925,8 @@ function reportX98SlotFailure(device,index,message){
     window.dispatchEvent(new CustomEvent("attackshark-x98he-profile-failed",{detail:{device,index,message}}));
 }
 function notifyX98Profile(device,index){
-    if(Number(device?.deviceType?.id)===2964&&index>=0&&index<4){
+    if(Number(device?.deviceType?.id)===2964&&Number.isInteger(index)&&index>=0&&index<4){
+        x98ConfirmedSlots.set(device,index);
         window.dispatchEvent(new CustomEvent("attackshark-x98he-profile-confirmed",{detail:{device,index}}));
     }
 }
@@ -1461,7 +1955,12 @@ function ProfileX98Device({device}){
     const transport=device.deviceType.connect==="usb"?"USB":device.deviceType.connect==="24g"?"2,4 GHz":"Bluetooth";
     return d.jsxs("div",{className:"attackshark-device-info",children:[
         d.jsx("strong",{children:"Attack Shark X98 HE"}),
-        d.jsxs("span",{className:"x98-connection",children:[d.jsx("i",{"aria-hidden":true}),transport]}),
+        d.jsxs("button",{type:"button",className:"x98-connection","aria-label":"Diagnóstico "+transport,title:"Diagnóstico USB",onClick:event=>{
+            event.stopPropagation();
+            if(v.宏编辑.isRecord!=="stop"||window.x98Operation||document.querySelector("dialog[open]"))return;
+            const target=document.querySelector(".attackshark-slots");
+            if(target)target.dispatchEvent(new Event("x98-open-diagnostics"));else openX98ProfilePage(undefined,"diagnostics");
+        },children:[d.jsx("i",{"aria-hidden":true}),transport]}),
 
         H_.createPortal(d.jsx("span",{role:"status",className:"attackshark-profile-notice",hidden:notice===null,children:notice===null?"":`${name(notice)} ${pt?"ativado":"active"}`}),document.body)
     ]});
@@ -1572,11 +2071,24 @@ function ProfileX98LightingTabs({tabs,currentTab,onTabChange,children}){
         d.jsx("section",{role:"tabpanel",id:`${id}-panel`,"aria-labelledby":`${id}-${currentTab}`,"data-slot":"tabs-content",tabIndex:0,children}),currentTab===tabs[0]?.key&&d.jsx(ProfileX98Tools,{})
     ]});
 }
+function X98EditorSlot(){
+    const [,refresh]=h.useReducer(n=>n+1,0);
+    h.useEffect(()=>{
+        const events=["attackshark-x98he-profile-confirmed","attackshark-x98he-alias-change","attackshark-x98he-reset"];
+        for(const event of events)window.addEventListener(event,refresh);
+        return()=>{for(const event of events)window.removeEventListener(event,refresh)};
+    },[]);
+    const device=v.getCurrentDevice(),index=device?.KB改键设置?.当前按键层;
+    if(!device?.isOnline||Number(device?.deviceType?.id)!==2964||!Number.isInteger(index)||index<0||index>3)return null;
+    const confirmed=x98ConfirmedSlots.get(device)===index;
+    const label=(confirmed?(v.languageCode==="pt"?"Em uso · ":"Active · "):"")+"Slot "+(index+1)+" · "+profileX98LocalLabel(index,"Perfil "+(index+1));
+    return d.jsx("span",{className:"x98-editor-slot",title:label,children:label});
+}
 function ProfileX98LightHeader({title}){
     if(!isX98ProfileDevice())return null;
     const pt=v.languageCode==="pt";
     return d.jsxs("header",{className:"x98-light-header",children:[
-        d.jsx("h1",{children:pt?"Iluminação":title||"Lighting"})
+        d.jsx("h1",{children:pt?"Iluminação":title||"Lighting"}),d.jsx(X98EditorSlot,{})
     ]});
 }
 const x98LightGroups={
@@ -1647,6 +2159,89 @@ async function paintX98LightKeys({codes,keys,editor,isCurrent,replacePreset=fals
     await editor.syncKeyboardColorsToCurrentFrame();
     return true;
 }
+function X98ZoneEditor({editor,ready,busy,paint}){
+    const ref=h.useRef(null);
+    const storage="x98-local-rgb-zones-v1";
+    const [library,setLibrary]=h.useState(()=>{
+        try{
+            const data=JSON.parse(localStorage.getItem(storage));
+            if(Array.isArray(data?.zones)&&Array.isArray(data?.colors))
+                return {zones:data.zones.filter(z=>typeof z?.name==="string"&&Array.isArray(z.keys)&&z.keys.every(k=>typeof k==="string")).slice(0,32),
+                    colors:data.colors.filter(c=>/^#[a-f0-9]{6}$/i.test(c)).slice(0,12)};
+        }catch{}
+        return {zones:[],colors:["#FFD634","#A18BFF","#40E3EC","#FC6969"]};
+    });
+    const [selection,select]=h.useState([]), [name,rename]=h.useState(""), [hex,setHex]=h.useState("#FFD634");
+    const [notice,note]=h.useState("");
+    const valid=/^#[0-9a-f]{6}$/i.test(hex);
+    const keys=Object.keys(b.keyboardState?.keys??{});
+    const save=next=>{
+        try{localStorage.setItem(storage,JSON.stringify(next));setLibrary(next);return true}
+        catch{note("Sem espaço para salvar a biblioteca de cores.");return false}
+    };
+    function preset(group){
+        select(group.keys.filter(key=>keys.includes(key)));rename(group.name);note("");
+    }
+    function open(){
+        const current=editor.penColor;
+        if(Number.isInteger(current))setHex("#"+(current&0xffffff).toString(16).padStart(6,"0").toUpperCase());
+        note("");ref.current.showModal();
+    }
+    function remember(){
+        const label=name.trim();
+        if(!label||!selection.length)return note("Dê um nome à zona e escolha as teclas.");
+        const previous=library.zones.find(z=>z.name===label);
+        if(previous&&!window.confirm("Substituir a zona “"+label+"”?"))return;
+        const zones=[{name:label,keys:selection},...library.zones.filter(z=>z.name!==label)];
+        if(zones.length>32)return note("Você já tem 32 zonas. Remova uma para continuar.");
+        if(save({...library,zones}))note("Zona salva neste PC.");
+    }
+    function keepColor(){
+        if(!valid)return;
+        const color=hex.toUpperCase();
+        save({...library,colors:[color,...library.colors.filter(c=>c!==color)].slice(0,12)});
+    }
+    async function apply(){
+        if(!valid||!selection.length||!ready||busy)return;
+        keepColor();
+        editor.penColor=parseInt(hex.slice(1),16);
+        await paint(name.trim()||"Zona",selection,false);
+        ref.current?.close();
+    }
+    const option=(label,run,props={})=>d.jsx("button",{type:"button",className:"x98-action",onClick:run,...props,children:label},label);
+    return d.jsxs(d.Fragment,{children:[
+        option("Zonas e paleta",open,{disabled:busy||!ready}),
+        d.jsxs("dialog",{ref,className:"x98-lab-dialog x98-zone-studio","aria-label":"Zonas e paleta",children:[
+            d.jsxs("div",{className:"x98-lab-dialog-head",children:[d.jsx("h2",{children:"Zonas e paleta"}),option("Fechar",()=>ref.current.close())]}),
+            d.jsx("p",{children:"Confira a seleção antes de pintar. As cores e zonas salvas neste PC podem ser usadas em qualquer perfil."}),
+            d.jsx("div",{className:"x98-options",children:x98GameLighting.map(group=>option(group.name,()=>preset(group)))}),
+            library.zones.length>0&&d.jsx("div",{className:"x98-options",children:library.zones.map(group=>option(group.name,()=>preset(group),{"aria-pressed":group.name===name}))}),
+            d.jsxs("div",{className:"x98-options",children:[
+                d.jsx("input",{type:"color","aria-label":"Seletor RGB",value:valid?hex:"#000000",onChange:e=>setHex(e.target.value.toUpperCase())}),
+                d.jsx("input",{value:hex,maxLength:7,"aria-label":"Cor hexadecimal",onChange:e=>setHex(e.target.value),"aria-invalid":!valid}),
+                option("Guardar cor",keepColor,{disabled:!valid}),
+                ...library.colors.map(color=>d.jsx("button",{type:"button",style:{backgroundColor:color},title:color,className:"x98-swatch","aria-label":color,onClick:()=>setHex(color)},color))
+            ]}),
+            d.jsx("div",{className:"x98-zone-keys",children:keys.map(key=>{
+                const chosen=selection.includes(key);
+                return d.jsx("button",{type:"button","aria-pressed":chosen,title:key,"aria-label":key,
+                    style:chosen&&valid?{borderColor:hex,boxShadow:"inset 0 -4px "+hex}:{},
+                    onClick:()=>select(chosen?selection.filter(k=>k!==key):[...selection,key]),
+                    children:key.replace(/^(Digit|Key|Arrow)/,"")},key)
+            })}),
+            d.jsxs("div",{className:"x98-options",children:[
+                d.jsx("input",{"aria-label":"Nome da zona",placeholder:"Nome da zona",maxLength:30,value:name,onChange:e=>rename(e.target.value)}),
+                option("Guardar zona",remember),option("Limpar seleção",()=>{select([]);rename("")}),
+                library.zones.some(z=>z.name===name)&&option("Remover zona",()=>{
+                    if(window.confirm("Remover esta zona da biblioteca local?"))save({...library,zones:library.zones.filter(z=>z.name!==name)});
+                }),
+                option("Pintar "+selection.length+" teclas",apply,{disabled:!valid||busy||!ready||!selection.length,"aria-pressed":true})
+            ]}),
+            d.jsx("p",{role:"status",children:notice||"A pintura altera a prévia. Use Gravar na camada para enviar ao teclado."})
+        ]})
+    ]});
+}
+
 function ProfileX98LightTargets(){
     ze(false,12);
     const [busy,setBusy]=h.useState(false),[status,setStatus]=h.useState("");
@@ -1685,6 +2280,7 @@ function ProfileX98LightTargets(){
     }
     const groupNames={WASD:"WASD",arrows,numbers,functions:"F1–F12"};
     return d.jsxs("div",{className:"x98-light-targets",children:[
+        d.jsx(X98ZoneEditor,{editor,ready,busy,paint}),
         d.jsx("span",{className:"x98-light-target-label",children:heading}),
         ...x98GameLighting.map(({name,keys})=>d.jsx(ProfileX98Action,{size:"sm",disabled:busy||!ready,"data-game-preset":name,
             "data-x98-tip":pt?"Substitui o preset anterior pelas teclas de "+name+" na cor atual.":"Replace the previous preset with "+name+" keys in the current color.",
@@ -1804,6 +2400,9 @@ async function processX98FnPreset(driver){
                 request.resolve("custom");
                 return;
             }
+            localStorage.setItem(x98FnPreference,"off");
+            request.resolve("unchanged");
+            return;
         }
         for(const entry of entries){
             if(same(entry.before,entry.after))continue;
@@ -1866,6 +2465,7 @@ function ProfileX98FnControls(){
     });
     async function apply(mode){
         if(busy||readOnly)return;
+        if(!window.confirm(mode==="factory"?"Restaurar as funções originais de Fn + F1–F4? A gravação é imediata.":"Atribuir Fn + F1–F4 aos slots 1–4? As quatro funções atuais serão substituídas imediatamente."))return;
         setBusy(true);
         try{
             await requestX98FnPreset(device,mode);
@@ -1875,6 +2475,13 @@ function ProfileX98FnControls(){
         finally{setBusy(false)}
     }
     return d.jsxs("section",{className:"attackshark-fn-presets","aria-label":pt?"Atalhos Fn":"Fn shortcuts",children:[
+            d.jsx("button",{type:"button",className:"x98-action",onClick:()=>{
+                const lines=x98FnKeys.map((key,i)=>{
+                    const cfg=configs.find(item=>item.original===key&&(item.index??0)===0);
+                    return "F"+(i+1)+" · Fn + F"+(i+1)+" → "+(hasShortcuts?"Slot "+(i+1)+" · "+profileX98LocalLabel(i,"Perfil "+(i+1)):cfg?String(cfg.type)+" · "+x98KeyLabel(cfg.value):"Sem alteração");
+                });
+                window.alert("Camada Fn atual\n\n"+lines.join("\n")+"\n\nO interruptor altera as quatro atribuições.");
+            },children:"Ver Fn + F1–F4"}),
             d.jsxs("button",{type:"button",role:"switch","aria-checked":hasShortcuts,className:"attackshark-fn-toggle",
                 disabled:busy||readOnly||x98FnRequests.has(device),"aria-busy":busy,
                 "data-x98-tip":pt?"Liga a troca de perfis ou restaura as funções originais de Fn + F1–F4.":"Switch profiles or restore the original Fn + F1–F4 actions.",
@@ -1926,11 +2533,203 @@ function ProfileX98AccountLink({pages}){
         v.currentHomePageIndex=index;
     },children:[d.jsx(X98Glyph,{key:"user",path:x98NavPaths["个人中心"],size:16}),name]});
 }
-let x98ProfileTarget,x98LocalPageIndex;
-function openX98ProfilePage(index){
+let x98AccountPageIndex,x98LightingPageIndex;
+function openX98LightingPage(){
+    if(!Number.isInteger(x98LightingPageIndex)||x98LightingPageIndex<0)throw new Error("A página de iluminação está indisponível.");
+    v.currentHomePageIndex=x98LightingPageIndex;
+}
+let x98ProfileTarget,x98ProfileDownloads,x98LocalPageIndex,x98CommunityPageIndex,x98CommunityView,x98Incoming;
+const x98ProfileModels = new Map();
+function x98ModelFromBytes(bytes){
+    try {
+        const profile=decodeProfileX98Record(bytes);
+        if (profile?.fn != null && profile.fn !== false) return null;
+        const id = Number(profile?.deviceType?.id);
+        return Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch { return null; }
+}
+function rememberX98Model(hash,bytes){
+    const id=x98ModelFromBytes(bytes);
+    if(hash && /^[a-f0-9]{32}$/i.test(hash)){
+        if(x98ProfileModels.size>=512)x98ProfileModels.delete(x98ProfileModels.keys().next().value);
+        x98ProfileModels.set(hash,id);
+    }
+    return id;
+}
+function createX98ProfileFeed(){
+    return {items:[],ids:new Set(),signatures:new Set(),next:1,ended:false};
+}
+async function readX98CompatiblePage(feed,page,read,current,show){
+    const size=10, start=(page-1)*size, end=start+size;
+    let shown=0;
+    async function display(){
+        const rows=feed.items.slice(start,end);
+        if(rows.length>shown && current()){
+            await show(rows);
+            shown=rows.length;
+        }
+    }
+    await display();
+    // One extra compatible item establishes that a next page actually exists.
+    while(current() && !feed.ended && feed.items.length<=end){
+        const batch=await read(feed.next);
+        if(!current())return;
+        if(feed.signatures.has(batch.signature)){
+            feed.ended=true;
+            break;
+        }
+        feed.signatures.add(batch.signature);
+        for(const item of batch.items){
+            if(feed.ids.has(item.id))continue;
+            feed.ids.add(item.id);
+            feed.items.push(item);
+        }
+        feed.next++;
+        feed.ended=!batch.more;
+        await display();
+    }
+    if(current())return {more:feed.items.length>end,pages:Math.max(1,Math.ceil(feed.items.length/size))};
+}
+async function displayX98CommunityPage(feed,source,page,state,current,loadRows){
+    const recent=new Map();
+    let recentBytes=0;
+    function retain(hash,bytes){
+        if(recentBytes+bytes.length<=8*1024*1024){
+            recent.set(hash,bytes);
+            recentBytes+=bytes.length;
+        }
+    }
+    const read = rawPage => listX98CommunityProfiles(source,rawPage,current,retain);
+    async function show(items){
+        const images=items.map(item=>item.image);
+        const missing=images.filter(image=>!recent.has(image.bit_image.md5));
+        const files=missing.length?await loadRows(missing):[];
+        const hydrated=new Map(files.map(row=>[row.image.bit_image.md5,row.data]));
+        const rows=images.map(image=>({image,data:recent.get(image.bit_image.md5)??hydrated.get(image.bit_image.md5)})).filter(row=>row.data);
+        if(!current())return;
+        if(!rows.length && images.length)throw new Error("Não foi possível carregar os arquivos dos perfis.");
+        state.imageShareList=rows.map(row=>row.image);
+        state.sharedDataList=rows;
+    }
+    try {
+        const result=await readX98CompatiblePage(feed,page,read,current,show);
+        if(!result)return;
+        state.totalPages=result.pages;
+        if(page>result.pages)state.currentPage=result.pages;
+    } catch(error){
+        throw error;
+    }
+}
+async function listX98CommunityProfiles(source,page,isCurrent=()=>true,retain){
+    if((source==="arts"||source==="like")&&!v.currentUser)throw new Error("Entre na sua conta para consultar seus perfis.");
+    if(!Sr)throw new Error("A Comunidade está indisponível.");
+    const query={company:Sr,page,per_page:10,order_by_date:source==="new",screen_type:w0(Xi.config,v.getCurrentCompany()??"")};
+    const modelId=Number(v.getCurrentDevice()?.deviceType?.id);
+    let response;
+    if(source==="arts")response=await At.getUserBitImageList(query);
+    else if(source==="like")response=await At.getUserLikes(query);
+    else response=await At.getListByID({...query,screen_type:[query.screen_type]},[modelId]);
+    if(response?.errCode!==0||!Array.isArray(response.data?.data)){
+        if(Number(response?.response?.data?.code)===1)throw new Error("Sua sessão expirou. Entre novamente na sua conta.");
+        throw new Error("Não foi possível carregar os perfis da Comunidade.");
+    }
+    const rows=response.data.data;
+    const items=rows.filter(row=>/^config(?::|$)/.test(row?.bit_image?.screen_type)&&/^[a-f0-9]{32}$/i.test(row.bit_image.md5))
+        .map(row=>({image:row,id:row.bit_image.id??row.bit_image.md5,hash:row.bit_image.md5,
+            name:String(row.bit_image.title||"Perfil"),publication:x98PublicationInfo(row)}));
+    const candidates=items.filter(item=>{
+        const modelHint=Number(item.image.bit_image.width);
+        return !modelHint || modelHint===modelId;
+    });
+    const matches=[];
+    let failures=0;
+    async function verify(item){
+        let id=x98ProfileModels.get(item.hash);
+        if(id===undefined){
+            let timer;
+            try{
+                const file=await Promise.race([At.downloadImageBymd5(item.hash),
+                    new Promise(resolve=>{timer=setTimeout(()=>resolve(null),10000)})]);
+                if(!isCurrent())return false;
+                if(!file?.data?.length){failures++;return false;}
+                id=rememberX98Model(item.hash,file.data);
+                if(id===modelId && retain)retain(item.hash,file.data);
+            }catch{failures++;return false;}
+            finally{clearTimeout(timer);}
+        }
+        return id===modelId;
+    }
+    for(let start=0;start<candidates.length && isCurrent();start+=4){
+        const batch=candidates.slice(start,start+4);
+        const compatible=await Promise.all(batch.map(verify));
+        matches.push(...batch.filter((item,index)=>compatible[index]));
+    }
+    if(isCurrent() && failures && !matches.length)
+        throw new Error("Não foi possível ler os arquivos da Comunidade. Tente novamente.");
+    return {items:matches,more:rows.length===query.per_page && (!Number.isInteger(response.data.totle_count)||page<response.data.totle_count),signature:JSON.stringify(rows.map(row=>row?.bit_image?.id??row?.bit_image?.md5))};
+}
+async function readX98CommunityProfile(hash){
+    if(!v.currentUser||!/^[a-f0-9]{32}$/i.test(hash))throw new Error("Confira sua conta e selecione o perfil novamente.");
+    const result=await At.downloadImageBymd5(hash);
+    if(!result?.data?.length)throw new Error("Não foi possível obter esse perfil. Atualize a lista e tente novamente.");
+    if(result.data.length>8*1024*1024)throw new Error("O perfil ultrapassa 8 MB.");
+    try{return decodeProfileX98Record(result.data);}
+    catch{throw new Error("Não foi possível ler o perfil da Comunidade.");}
+}
+function x98PublicationInfo(image){
+    const meta=image.bit_image,stamp=Number(meta.create_at?.secs_since_epoch)*1000;
+    return {
+        author:typeof image.user_name==="string"?image.user_name.slice(0,64):"",
+        date:stamp>0&&Number.isFinite(+new Date(stamp))?new Date(stamp).toLocaleDateString("pt-BR"):"",
+        version:String(meta.description??"").match(/^X98 HE · v(\d+\.\d+\.\d+) ·/)?.[1]??""
+    };
+}
+function openX98Publication(row){
+    if(!v.currentUser)throw new Error("Entre na sua conta para importar um perfil.");
+    const device=v.getCurrentDevice(),index=device?.KB改键设置?.当前按键层;
+    if(!device?.isOnline||Number(device.deviceType?.id)!==2964||device.deviceType.connect!=="usb")
+        throw new Error("Conecte o X98 HE por USB para importar no slot ativo.");
+    if(!Number.isInteger(index)||index<0||index>3)throw new Error("Confira o slot ativo e tente novamente.");
+    if(!Number.isInteger(x98LocalPageIndex)||x98LocalPageIndex<0)throw new Error("A tela de perfis está indisponível.");
+    if(!row?.data?.length||row.data.length>8*1024*1024||!/^config(?::|$)/.test(row.image?.bit_image?.screen_type))
+        throw new Error("Esta publicação não contém um perfil de teclado compatível.");
+    const publication=x98PublicationInfo(row.image);
+    openX98ProfilePage(undefined,false,{device,index,publication,bytes:Buffer.from(row.data)});
+}
+function takeX98Publication(){
+    const incoming=x98Incoming;
+    x98Incoming=undefined;
+    return incoming;
+}
+function openX98ProfilePage(index,downloads=false,incoming){
     if(!Number.isInteger(x98LocalPageIndex)||x98LocalPageIndex<0)return;
+    x98Incoming=incoming;
     x98ProfileTarget=index;
+    x98ProfileDownloads=downloads;
     v.currentHomePageIndex=x98LocalPageIndex;
+}
+function openX98ProfileDownloads(){
+    openX98ProfilePage(undefined,true);
+}
+function openX98Community(view,resume){
+    if(x98CommunityPageIndex<0||!Number.isInteger(x98CommunityPageIndex))throw new Error("A Comunidade está indisponível.");
+    if(view==="arts"&&!v.currentUser){
+        if(typeof window!=="undefined" && typeof x98AccountPageIndex==="number" && x98AccountPageIndex>=0){
+            window.x98LoginImport=resume;
+            window.x98AfterLogin=Date.now()+300000;
+            v.currentHomePageIndex=x98AccountPageIndex;
+            return;
+        }
+        throw new Error("Entre na sua conta para ver suas publicações. Após entrar, use Minhas publicações para continuar.");
+    }
+    x98CommunityView=view;
+    v.currentHomePageIndex=x98CommunityPageIndex;
+}
+function readX98CommunityView(){
+    return x98CommunityView;
+}
+function clearX98CommunityView(view){
+    if(x98CommunityView===view)x98CommunityView=undefined;
 }
 function selectX98Slot(index){
     if(!isX98ProfileDevice()||!v.getCurrentDevice()?.isOnline||!Number.isInteger(index)||index<0||index>=4)return false;
@@ -1949,8 +2748,9 @@ function ProfileX98Panel(){
         let cleanup;
         import("./perfis-x98he.mjs").then(module=>{
             if(!cancelled&&host.current){
-                cleanup=module.mountProfiles(host.current,x98ProfileTarget);
+                cleanup=module.mountProfiles(host.current,x98ProfileTarget,x98ProfileDownloads,takeX98Publication());
                 x98ProfileTarget=undefined;
+                x98ProfileDownloads=false;
             }
         }).catch(()=>{if(!cancelled)setError(true)});
         return()=>{cancelled=true;cleanup?.()};
@@ -2058,96 +2858,297 @@ function trackX98PointerActivity(state){
         clearInterval(timer);
     };
 }
-function decodeProfileX98Record(data){
-    const bytes=Buffer.from(data);
-    const inflated=Cu(bytes);
-    return JSON.parse(Buffer.from(inflated?.length?inflated:bytes).toString());
+// Opt-in foreground matching. Names are compared locally, never written to an activity log.
+function createX98SwitchService(){
+    const storage="x98-app-slots-v1";
+    let rules={enabled:false,apps:["","","",""]};
+    let child, timer, last="", baseline=null, wanted=null, inFlight=false, owner=null, reason="";
+    const validate=apps=>{
+        if(!Array.isArray(apps)||apps.length!==4)throw Error("Confira os quatro slots.");
+        const seen=new Set();
+        return apps.map(line=>{
+            if(typeof line!=="string"||line.length>180)throw Error("Lista de aplicativos inválida.");
+            const entries=line.toLowerCase().split(",").map(name=>name.trim()).filter(Boolean);
+            for(const name of entries){
+                if(!/^[\p{L}\p{N} ._+-]+\.exe$/iu.test(name))throw Error("Use somente o nome do executável, por exemplo editor.exe.");
+                if(seen.has(name))throw Error("Um aplicativo só pode estar ligado a um slot.");
+                seen.add(name);
+            }
+            return entries.join(", ");
+        });
+    };
+    try{
+        const saved=JSON.parse(localStorage.getItem(storage));
+        if(saved)rules={enabled:saved.enabled===true,apps:validate(saved.apps)};
+    }catch{}
+    function stop(){
+        clearTimeout(timer);
+        const proc=child;
+        child=null;
+        if(proc)proc.kill();
+        last="";baseline=null;owner=null;
+    }
+    function pause(note){
+        stop();
+        reason=note||"Troca pausada. O slot atual fica fixo.";
+        rules.enabled=false;
+        try{localStorage.setItem(storage,JSON.stringify(rules))}catch{}
+        window.dispatchEvent(new Event("x98-rules"));
+    }
+    function safeToSwitch(device){
+        return rules.enabled && Number(device?.deviceType?.id)===2964 && device.isOnline &&
+            device.deviceType.connect==="usb" && !device.deviceType.other?.isLayerSelectionDisabledOnDriver &&
+            !v.isLoading && !v.isInitializingDevice && v.宏编辑.isRecord==="stop" &&
+            !window.x98Operation && !x98Boot && !document.querySelector("dialog[open],.attackshark-slots[aria-busy=true],.slot-name-edit,.x98-test-pad") &&
+            !x98RestoreRequests.has(device) && !x98SnapshotRequests.has(device) && !x98LightingRequests.has(device) &&
+            !x98FnRequests.has(device) && !device.按键修改动作 && !device.磁轴?.模拟测试_是否开始 &&
+            x98ConfirmedSlots.get(device)===device.KB改键设置?.当前按键层;
+    }
+    async function evaluateRule(name){
+        if(!rules.enabled||inFlight||last!==name)return;
+        const dev=v.getCurrentDevice();
+        if(owner && (!dev?.isOnline||dev!==owner)){pause("Teclado desconectado. Reative após conferir o slot.");return;}
+        if(!safeToSwitch(dev)){timer=setTimeout(()=>evaluateRule(name),900);return;}
+        const current=dev.KB改键设置.当前按键层;
+        if(!Number.isInteger(current)||current<0||current>3)return;
+        const match=rules.apps.findIndex(line=>line.split(", ").includes(name));
+        if(match<0 && baseline===null)return;
+        if(match>=0 && baseline===null){baseline=current;owner=dev;}
+        const target=match<0?baseline:match;
+        if(target===current){if(match<0){baseline=null;owner=null;}return;}
+        inFlight=true;
+        try{
+            const m=await import("./perfis-x98he.mjs");
+            if(!safeToSwitch(dev)||dev!==v.getCurrentDevice()||last!==name||current!==dev.KB改键设置.当前按键层)return;
+            wanted=target;
+            await m.activateSlot(target,current);
+            if(match<0){baseline=null;owner=null;}
+            reason=match<0?"Perfil anterior restaurado.":"Regra ativa · Slot "+(target+1);
+            window.dispatchEvent(new Event("x98-rules"));
+        }catch(error){pause(error.message);xe.error(error.message,v.toastOptions)}
+        finally{wanted=null;inFlight=false;if(last!==name && rules.enabled)queue(last)}
+    }
+    function queue(name){
+        last=name;
+        clearTimeout(timer);
+        if(name)timer=setTimeout(()=>evaluateRule(name),750);
+    }
+    let seenSlot=null;
+    window.addEventListener("attackshark-x98he-profile-confirmed",({detail})=>{
+        if(!detail||detail.device!==v.getCurrentDevice())return;
+        if(rules.enabled&&seenSlot!==null&&detail.index!==seenSlot&&detail.index!==wanted)pause();
+        seenSlot=detail.index;
+    });
+    window.addEventListener("attackshark-x98he-reset",()=>{if(rules.enabled)pause()});
+    window.addEventListener("beforeunload",stop);
+    function start(){
+        if(!rules.enabled||child)return;
+        try{
+            const req=window.require;
+            const proc=req("process");
+            if(proc.platform!=="win32")throw Error("Windows necessário.");
+            // Fixed program with no user-controlled parameters. No title, command line or key data.
+            const command=[
+                "$ErrorActionPreference='Stop'",
+                "[Console]::OutputEncoding=[Text.Encoding]::UTF8",
+                "Add-Type -Namespace X98 -Name Foreground -MemberDefinition @'",
+                '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();',
+                '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint id);',
+                "'@",
+                "$last=''",
+                "$parentId="+Number(proc.pid),
+                "while($true){",
+                "  try{$parent=[Diagnostics.Process]::GetProcessById($parentId);$parent.Dispose()}catch{break}",
+                "  [uint32]$appId=0",
+                "  $null=[X98.Foreground]::GetWindowThreadProcessId([X98.Foreground]::GetForegroundWindow(),[ref]$appId)",
+                "  try{$p=[Diagnostics.Process]::GetProcessById($appId);$n=$p.ProcessName+'.exe';$p.Dispose()}catch{$n=''}",
+                "  if($n -and $n -ne $last){[Console]::WriteLine($n);$last=$n}",
+                "  Start-Sleep -Milliseconds 600",
+                "}"
+            ].join("\n");
+            const exe=req("path").join(proc.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
+            const worker=req("child_process").spawn(exe,["-NoProfile","-NonInteractive","-Command",command],
+                {windowsHide:true,stdio:["ignore","pipe","ignore"]});
+            child=worker;
+            req("readline").createInterface({input:worker.stdout}).on("line",line=>{
+                if(child===worker && line.length<256)queue(line.trim().toLowerCase());
+            });
+            const fail=()=>{
+                if(worker!==child)return;
+                pause("O Windows não permitiu identificar o aplicativo. Troca automática pausada.");
+                xe.error(reason,v.toastOptions);
+            };
+            worker.once("error",fail);worker.once("exit",fail);
+        }catch{pause("Troca automática indisponível neste ambiente.");throw Error(reason)}
+    }
+    if(rules.enabled)setTimeout(()=>{try{start()}catch{xe.error(reason,v.toastOptions)}},1500);
+    return {
+        read:()=>({...rules,apps:[...rules.apps]}),pause,
+        status:()=>reason||(rules.enabled?"Ativa por USB · saída retorna ao perfil anterior.":"Desligada · escolha os programas abaixo."),
+        configure(apps,enabled){
+            const cleaned=validate(apps);
+            if(enabled&&!cleaned.some(Boolean))throw Error("Escolha pelo menos um aplicativo.");
+            const next={apps:cleaned,enabled:!!enabled};
+            localStorage.setItem(storage,JSON.stringify(next));
+            stop();rules=next;reason="";
+            if(enabled)start();
+            window.dispatchEvent(new Event("x98-rules"));
+        }
+    };
+}
+window.x98SwitchService=createX98SwitchService();
+
+
+function decodeProfileX98Record(bytes){
+    const maxBytes = 8 * 1024 * 1024;
+    if (!bytes?.length || bytes.length > maxBytes) throw new Error("Tamanho de perfil inválido.");
+    const input = Buffer.from(bytes);
+    const parse = data => JSON.parse(data.toString("utf8").replace(/^\uFEFF/,""));
+    let profile;
+    if (/^[\s\uFEFF]*\{/.test(input.subarray(0,256).toString("utf8"))) {
+        try { profile = parse(input); } catch { /* Try the compressed record below. */ }
+    }
+    if (!profile) {
+        const wrapped = (input[0] === 31 && input[1] === 139) ||
+            ((input[0] & 15) === 8 && ((input[0] << 8) + input[1]) % 31 === 0);
+        const inflater = new ui.Inflate({raw:!wrapped});
+        let size = 0;
+        inflater.onData = chunk => {
+            size += chunk.length;
+            if (size > maxBytes) throw new Error("Perfil muito grande.");
+            inflater.chunks.push(chunk);
+        };
+        inflater.push(input,true);
+        if (inflater.err || !inflater.result) throw new Error("Arquivo de perfil inválido.");
+        profile = parse(Buffer.from(inflater.result));
+    }
+    if(!profile || typeof profile!=="object" || Array.isArray(profile))throw new Error("Perfil inválido.");
+    return profile;
 }
 async function publishX98Profile(profile){
     if(!v.currentUser)throw new Error("Entre na sua conta para publicar um perfil.");
     const device=v.getCurrentDevice()?.deviceType;
     if(Number(device?.id)!==2964)throw new Error("Selecione o Attack Shark X98 HE para publicar.");
     const {company,id,displayName,name}=device;
-    const {lighting,...configuration}=profile;
     const dimensions=At.idToWidthAndHeight(id);
     const payload=b_.encodeAndCompressConfig({
-        ...configuration,deviceType:{company,id,displayName,name},isShared:true
+        ...profile,deviceType:{company,id,displayName,name},isShared:true
     });
     if(!payload.length)throw new Error("Não foi possível preparar o perfil para publicação.");
-    const result=await At.shareBitImage(Sr,profile.name,"Perfil do Attack Shark X98 HE",
+    const result=await At.shareBitImage(Sr,profile.name,"X98 HE · v__X98_RELEASE__ · "+(profile.lighting?profile.lighting.type==="LightOff"?"RGB desligado":"Com RGB":"Sem RGB")+" · "+(profile.magnetismModes?.length?"Ajustes magnéticos":"Teclas"),
         dimensions?.width??0,dimensions?.height??0,w0(Xi.config,v.getCurrentCompany()??""),payload);
     if(result?.errCode!==0){
         const code=Number(result?.response?.data?.code);
         if(code===1)throw new Error("Sua sessão expirou. Entre novamente na sua conta.");
         if(code===2)throw new Error("Essa configuração já foi publicada.");
-        throw new Error("A Comunidade não confirmou a publicação. Confira Meus compartilhamentos antes de tentar novamente.");
+        throw new Error("A Comunidade não confirmou a publicação. Confira Minhas publicações antes de tentar novamente.");
     }
 }
-Are({div:document.getElementById("app")});
+function startX98Shell(){
+    Are({div:document.getElementById("app")});
+}
+if(localStorage.getItem("x98-backup-journal-v1")){
+    import("./perfis-x98he.mjs").then(module=>module.recoverLocalBackup()).then(startX98Shell).catch(()=>{
+        const host=document.getElementById("app");
+        host.textContent="A recuperação do backup local está pendente. Reabra o driver após liberar espaço.";
+        host.setAttribute("role","alert");
+    });
+}else startX98Shell();
 if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,x98LightingText,X98Picker};
+export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker};
 export{
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization
 $bundle = $bundle.Replace('#74EBD5', '#ffd634').Replace('#74ebd5', '#ffd634')
 
-New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
-if (!(Test-Path -LiteralPath $originalIndex)) { Copy-Item -LiteralPath $indexPath -Destination $originalIndex }
-if (!(Test-Path -LiteralPath $originalBundle)) { Copy-Item -LiteralPath $bundlePath -Destination $originalBundle }
-if (!(Test-Path -LiteralPath $originalFn)) { Copy-Item -LiteralPath $fnPath -Destination $originalFn }
-if (!(Test-Path -LiteralPath $originalKeyboard)) { Copy-Item -LiteralPath $keyboardPath -Destination $originalKeyboard }
-if (!(Test-Path -LiteralPath $originalLighting)) { Copy-Item -LiteralPath $lightingPath -Destination $originalLighting }
-if (!(Test-Path -LiteralPath $originalCommunity)) { Copy-Item -LiteralPath $communityPath -Destination $originalCommunity }
-if (!(Test-Path -LiteralPath $originalGeometry)) { Copy-Item -LiteralPath $geometryPath -Destination $originalGeometry }
-if (!(Test-Path -LiteralPath $originalKeyboardRt)) { Copy-Item -LiteralPath $keyboardRtPath -Destination $originalKeyboardRt }
-Assert-Hash $originalIndex $indexHash
-Assert-Hash $originalBundle $bundleHash
-
-foreach ($page in $pages) {
-    if (!(Test-Path -LiteralPath $page.Original)) { Copy-Item -LiteralPath $page.Path -Destination $page.Original }
-    $page.Before = [IO.File]::ReadAllBytes($page.Path)
+$bundle = $bundle.Replace('__X98_RELEASE__',$releaseDisplay).Replace('__X98_OEM__',$release.DriverVersion)
+$generated = [ordered]@{
+    'index.html' = $encode.GetBytes($index)
+    'js/index.b078bf5f.js' = $encode.GetBytes($bundle)
+    'js/67e4ec02.js' = $encode.GetBytes($fn)
+    'js/dbafaf46.js' = $encode.GetBytes($keyboardView)
+    'js/9a7b8830.js' = $encode.GetBytes($lightingView)
+    'js/d55224a4.js' = $encode.GetBytes($communityView)
+    'js/3ce44458.js' = $encode.GetBytes($geometryView)
+    'js/4bd6fab6.js' = $encode.GetBytes($keyboardRtView)
+    'js/perfis-x98he.mjs' = $encode.GetBytes([IO.File]::ReadAllText($featureSource).Replace('__X98_RELEASE__',$releaseDisplay))
+    'assets/perfis-x98he.css' = [IO.File]::ReadAllBytes($styleSource)
 }
-$previousIndex = [IO.File]::ReadAllBytes($indexPath)
-$previousBundle = [IO.File]::ReadAllBytes($bundlePath)
-$previousFn = [IO.File]::ReadAllBytes($fnPath)
-$previousKeyboard = [IO.File]::ReadAllBytes($keyboardPath)
-$previousLighting = [IO.File]::ReadAllBytes($lightingPath)
-$previousCommunity = [IO.File]::ReadAllBytes($communityPath)
-$previousGeometry = [IO.File]::ReadAllBytes($geometryPath)
-$previousKeyboardRt = [IO.File]::ReadAllBytes($keyboardRtPath)
-$previousFeature = if (Test-Path -LiteralPath $featurePath) { [IO.File]::ReadAllBytes($featurePath) }
-$previousStyle = if (Test-Path -LiteralPath $stylePath) { [IO.File]::ReadAllBytes($stylePath) }
+foreach ($page in $pages) { $generated.Add(('js/'+$page.File),$encode.GetBytes($views[$page.Key])) }
+$surface = @{
+    'index.html' = './assets/perfis-x98he.css'
+    'js/index.b078bf5f.js' = 'displayX98CommunityPage,'
+    'js/9a7b8830.js' = 'ProfileX98LightParameters'
+    'js/d55224a4.js' = 'displayX98CommunityPage(x98Feed'
+    'js/e46f8f92.js' = 'X98CommunityPageState'
+    'js/perfis-x98he.mjs' = 'export function mountProfiles'
+}
+foreach ($relative in $surface.Keys) {
+    if (!$encode.GetString($generated[$relative]).Contains($surface[$relative])) {
+        throw "O ponto de integração esperado não apareceu em $relative."
+    }
+}
+$prior = @{
+    'assets/perfis-x98he.css' = 'D401286B8AB5CB364746234F635A59D8AFCFE9CFBB538FB2C3E75CE703348A9C'
+    'index.html' = '6F9055BECE8633D47BCF6C4A9A3C66D2A67B05CD7A29050AA99D223153515043'
+    'js/3ce44458.js' = '55EEB491B690BEEFD4541AC0EE3A3434F2C31E79A3B81B4E0BDD546A5D1C1E6A'
+    'js/4bd6fab6.js' = 'F343C32E874B3C4235658AF63AEB7C7C9582896D90279C2AA1D7A932666CE315'
+    'js/5d887ed4.js' = '7399A15BBAD539A86D1DAB5CE8E6A1E79B8D6547DADA9107BC3CD96E4C83A324'
+    'js/671fea15.js' = '0882AF892254694A38E849C7A035601611BADA229990F31C8705E134104D0F49'
+    'js/67e4ec02.js' = 'BD86F8F8A09B1DF830C826183DC0F3EA443D6BB05CB3B57A257D21DC353AC612'
+    'js/68996278.js' = '551A2022FD927E501EB5B49ED6B24441485A0DE79A1782124C219DE2B4D67639'
+    'js/9a7b8830.js' = '89C3CFBE1F5D81D535A79D2D294C5D3D1661EC849CF1CE927243C9C38AC4C4CF'
+    'js/d55224a4.js' = '4DCFC607F6BA43A46857611A4C61438DA64F306EFD5ADFA239B43D0FEF46552A'
+    'js/dbafaf46.js' = '8779C6884D70D8C53D10F2BC3FC41ED8246C8EA7965D43917E28EA1FA5FE46CF'
+    'js/e46f8f92.js' = 'E7483494667F9C9415A26C51D1BA2986A42ECA56F4DF06DC2BBD8B13E39F2766'
+    'js/index.b078bf5f.js' = '9A0D601CD89706E1D305D014BF69C5F1D69D8B0971C260DA768FE6ACF434B1E4'
+    'js/perfis-x98he.mjs' = '4E2E3DC84C5A3FAF91A9D65E163489A08A9C487B61A967CB4060856A7D28EAA2'
+}
+$cleanMatch = $true
+$priorMatch = $true
+$currentMatch = $true
+$sha = [Security.Cryptography.SHA256]::Create()
 try {
-    Copy-Item -LiteralPath $featureSource -Destination $featurePath -Force
-    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($stylePath)) | Out-Null
-    Copy-Item -LiteralPath $styleSource -Destination $stylePath -Force
-    [IO.File]::WriteAllText($bundlePath, $bundle, $encoding)
-    [IO.File]::WriteAllText($fnPath, $fn, $encoding)
-    [IO.File]::WriteAllText($keyboardPath, $keyboardView, $encoding)
-    [IO.File]::WriteAllText($lightingPath, $lightingView, $encoding)
-    [IO.File]::WriteAllText($communityPath, $communityView, $encoding)
-    [IO.File]::WriteAllText($geometryPath, $geometryView, $encoding)
-    [IO.File]::WriteAllText($keyboardRtPath, $keyboardRtView, $encoding)
-    foreach ($page in $pages) { [IO.File]::WriteAllText($page.Path, $views[$page.Key], $encoding) }
-    [IO.File]::WriteAllText($indexPath, $index, $encoding)
-} catch {
-    foreach ($page in $pages) { [IO.File]::WriteAllBytes($page.Path, $page.Before) }
-    [IO.File]::WriteAllBytes($indexPath, $previousIndex)
-    [IO.File]::WriteAllBytes($bundlePath, $previousBundle)
-    [IO.File]::WriteAllBytes($fnPath, $previousFn)
-    [IO.File]::WriteAllBytes($keyboardPath, $previousKeyboard)
-    [IO.File]::WriteAllBytes($lightingPath, $previousLighting)
-    [IO.File]::WriteAllBytes($communityPath, $previousCommunity)
-    [IO.File]::WriteAllBytes($geometryPath, $previousGeometry)
-    [IO.File]::WriteAllBytes($keyboardRtPath, $previousKeyboardRt)
-    if ($previousFeature) { [IO.File]::WriteAllBytes($featurePath, $previousFeature) }
-    elseif (Test-Path -LiteralPath $featurePath) { Remove-Item -LiteralPath $featurePath }
-    if ($previousStyle) { [IO.File]::WriteAllBytes($stylePath, $previousStyle) }
-    elseif (Test-Path -LiteralPath $stylePath) { Remove-Item -LiteralPath $stylePath }
-    throw
+    foreach ($relative in $targets.Keys) {
+        $actual = Get-X98Hash $targets[$relative]
+        $expected = [BitConverter]::ToString($sha.ComputeHash([byte[]]$generated[$relative])).Replace('-','')
+        if ($actual -ne $base[$relative]) { $cleanMatch = $false }
+        if ($actual -ne $prior[$relative]) { $priorMatch = $false }
+        if ($actual -ne $expected) { $currentMatch = $false }
+    }
+} finally { $sha.Dispose() }
+if (!$cleanMatch -and !$priorMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
+if ($Remover -and $cleanMatch) {
+    Write-Output 'A interface original já está presente.'
+    return
+}
+if (!$Remover -and $currentMatch) {
+    Write-Output "X98 HE $releaseDisplay já está instalado e verificado."
+    return
 }
 
-Write-Output 'Painel Perfis e backup instalado. Abra o Attack Shark Driver novamente.'
+$desired = [ordered]@{}
+foreach ($relative in $targets.Keys) {
+    $original = Join-Path $backupPath ([IO.Path]::GetFileName($relative))
+    Assert-X98NoLink $original
+    if ($base.Contains($relative)) {
+        if (!(Test-Path -LiteralPath $original)) {
+            Assert-Hash $targets[$relative] $base[$relative]
+            Set-X98File $original ([IO.File]::ReadAllBytes($targets[$relative]))
+        }
+        Assert-Hash $original $base[$relative]
+        if ($Remover) { $desired[$relative] = [IO.File]::ReadAllBytes($original) }
+        else { $desired[$relative] = $generated[$relative] }
+    } elseif ($Remover) { $desired[$relative] = $null }
+    else { $desired[$relative] = $generated[$relative] }
+}
+Invoke-X98PatchTransaction $targets $pending $desired
+if ($Remover) { Write-Output 'Interface original restaurada e verificada.' }
+else { Write-Output "X98 HE $releaseDisplay instalado e conferido." }
+} finally {
+    if ($ownsGuard) { $guard.ReleaseMutex() }
+    $guard.Dispose()
+}
