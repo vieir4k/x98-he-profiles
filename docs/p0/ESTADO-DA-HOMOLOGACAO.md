@@ -9,6 +9,8 @@
 | HE e RGB do slot ativo | Duas leituras de atuação, soltura, Rapid Trigger e parâmetros RGB coincidiram. Não foi medida a precisão mecânica e não foram capturadas as cores individuais da pintura. |
 | Inicialização protegida | A tela de diagnóstico e os arquivos da interface instalada abriram com o teclado conectado em um Electron isolado. O contexto seguro da interface tinha zero dispositivos WebHID concedidos e nenhuma ponte Node. Não houve consultas HID, e a entrada desktop e o auxiliar OEM ficaram fora do ensaio. [Procedimento e limites](INICIALIZACAO-PROTEGIDA.md). |
 | Desempenho protegido | Dez aberturas por versão, com ordem alternada. A mediana até verificar a interface foi de 405 ms na 1.2.6 e 411,5 ms na candidata. As faixas observadas se sobrepõem. O ensaio não mede descoberta nem leitura USB. |
-| Continuidade | A inicialização normal conectada e a recuperação de gravação em hardware exigem ensaio separado. A assinatura do instalador continua pendente. |
+| Bloqueio do auxiliar nativo | O Windows negou as 48 aberturas das 12 interfaces do X98 HE testadas com um AppContainer sem capacidades. O auxiliar OEM executou sob a mesma política e escutou na porta 3814. O ensaio não enviou pedidos ao auxiliar nem relatórios HID. |
+| Inicialização desktop OEM | O executável original encerrou com código 1 antes de abrir a janela sob o AppContainer. A causa permanece pendente. O resultado protegido da interface continua válido. |
+| Continuidade | A abertura desktop sob bloqueio, a recuperação de gravação em hardware e a assinatura do instalador continuam pendentes. |
 
 A CI em Windows cobre código próprio, fixtures sanitizadas, rollback sintético e reprodução do instalador. A base OEM, backups privados e resultados locais brutos permanecem fora do Git. Este trabalho mantém os P1–P3, a versão estável e o merge na main fora desta rodada.

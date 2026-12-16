@@ -30,4 +30,10 @@ A inicialização protegida e a renderização dos arquivos da interface passara
 
 A entrada desktop e o auxiliar nativo são idênticos byte a byte entre a cópia 1.2.6 e a candidata instalada. O código da interface desktop usa Node para preparar e iniciar o auxiliar e tem um endpoint local na porta 3814. O bloqueio de permissões WebHID sozinho não cobre esse caminho. O próximo ensaio da entrada desktop deve controlar o auxiliar e o acesso USB de forma independente, registrar as chamadas de inicialização e demonstrar que qualquer gravação ou troca de slot é bloqueada antes do transporte.
 
+## Ensaio do auxiliar em AppContainer
+
+Com o X98 HE conectado, o Windows negou as aberturas para acesso zero, leitura, gravação e leitura mais gravação nas 12 interfaces de dispositivo enumeradas. A sonda usou apenas a abertura de handles do Windows. O auxiliar original iniciou com a mesma política, manteve-se em execução durante a observação e escutou na porta 3814. A sessão tinha zero capacidades adicionais, não enviou pedidos ao auxiliar e preservou as 11 entradas Plug and Play.
+
+O executável desktop original encerrou com código 1 antes de abrir a janela no mesmo tipo de contenção. O ensaio identifica o bloqueio de acesso nas interfaces enumeradas e a tentativa de abertura desktop. A conclusão do fluxo requer que o desktop abra em um ambiente que mantenha o bloqueio nativo. [Isolamento AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer) · [Abertura de coleções HID](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/opening-hid-collections)
+
 A implementação usa os mecanismos documentados de isolamento do Electron. [Acesso a dispositivos](https://www.electronjs.org/docs/latest/tutorial/devices) · [API de sessões](https://www.electronjs.org/docs/latest/api/session)
