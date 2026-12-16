@@ -1,6 +1,7 @@
 param(
     [string]$DriverDirectory = (Join-Path $env:LOCALAPPDATA 'Programs/Attack Shark Driver v4'),
-    [string]$OutputPath
+    [string]$OutputPath,
+    [switch]$CheckVendorInterface
 )
 $ErrorActionPreference = 'Stop'
 
@@ -28,10 +29,19 @@ foreach ($dependency in Get-ChildItem -LiteralPath $DriverDirectory -File) {
     }
 }
 Copy-Item -LiteralPath (Join-Path $DriverDirectory 'locales') -Destination $root -Recurse
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'main.cjs'),(Join-Path $PSScriptRoot 'guard.cjs') -Destination $entry
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'main.cjs'),(Join-Path $PSScriptRoot 'guard.cjs'),(Join-Path $PSScriptRoot 'interface.cjs') -Destination $entry
 Set-Content -LiteralPath (Join-Path $entry 'package.json') -Encoding UTF8 -Value '{"name":"x98-protected-start","version":"1.0.0","main":"main.cjs"}'
 $entryNames = @(Get-ChildItem -LiteralPath $entry -Recurse -File | Sort-Object Name | ForEach-Object Name)
-if (($entryNames -join ',') -ne 'guard.cjs,main.cjs,package.json') { throw 'Conteúdo inesperado no pacote isolado.' }
+if (($entryNames -join ',') -ne 'guard.cjs,interface.cjs,main.cjs,package.json') { throw 'Conteúdo inesperado no pacote isolado.' }
+if ($CheckVendorInterface) {
+    $dist = Get-Item -LiteralPath (Join-Path $DriverDirectory 'resources/app/dist')
+    $assets = @($dist) + @(Get-ChildItem -LiteralPath $dist.FullName -Recurse -Force)
+    if ($assets | Where-Object {
+        ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        (!$_.PSIsContainer -and $_.Extension -notin @('.html','.css','.js','.mjs','.png','.gif','.svg','.ttf','.otf'))
+    }) { throw 'A interface contém links ou arquivos fora do conjunto permitido.' }
+    Copy-Item -LiteralPath $dist.FullName -Destination (Join-Path $entry 'renderer') -Recurse
+}
 
 $process = Start-Process -FilePath $binary -WorkingDirectory $root -WindowStyle Hidden -PassThru
 if (!$process.WaitForExit(20000)) {
@@ -51,6 +61,9 @@ if (!$result.protectedWindowLoaded -or $result.normalDriverLoaded -or $result.hi
     !$result.sandbox -or !$result.contextIsolation -or $result.nodeIntegration -or
     $result.devicePermission -ne 'deny' -or $result.deviceSelection -ne 'deny') {
     throw 'As garantias da janela protegida não foram observadas.'
+}
+if ($CheckVendorInterface -and (!$result.isolatedInterface.children -or $result.isolatedInterface.permittedDevices -ne 0)) {
+    throw 'A interface da candidata não satisfez o teste de isolamento.'
 }
 $result | Add-Member -NotePropertyName interfacesBefore -NotePropertyValue $before.Count
 $result | Add-Member -NotePropertyName interfacesAfter -NotePropertyValue $after.Count

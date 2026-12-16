@@ -1,6 +1,6 @@
 "use strict";
 
-// This entry has no path to the vendor renderer or helper.
+// The default entry uses a static notice with no OEM application code.
 const notice = 'data:text/html;charset=utf-8,' + encodeURIComponent(
     '<!doctype html><html lang="pt-BR"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-src \'none\'">' +
@@ -8,7 +8,7 @@ const notice = 'data:text/html;charset=utf-8,' + encodeURIComponent(
     '<p>O driver do fabricante e o acesso ao teclado estão desativados nesta sessão.</p></main></html>'
 );
 
-function configureSession(session) {
+function configureSession(session, allowsResource = url => url === notice) {
     // Validate first so a missing Electron API cannot leave a partially protected window.
     for (const name of ["setDevicePermissionHandler", "setPermissionCheckHandler", "setPermissionRequestHandler", "on"]) {
         if (typeof session?.[name] !== "function") throw new Error("API de isolamento indisponível: " + name);
@@ -23,11 +23,11 @@ function configureSession(session) {
             if (typeof reply === "function") reply("");
         });
     }
-    session.webRequest.onBeforeRequest((details, reply) => reply({ cancel: details.url !== notice }));
+    session.webRequest.onBeforeRequest((details, reply) => reply({ cancel: !allowsResource(details.url) }));
 }
 
-async function openProtectedWindow({ BrowserWindow, session, show = false }) {
-    configureSession(session);
+async function openProtectedWindow({ BrowserWindow, session, show = false, url = notice, allowsResource }) {
+    configureSession(session, allowsResource);
     const window = new BrowserWindow({
         width: 660, height: 290, show,
         webPreferences: {
@@ -44,7 +44,7 @@ async function openProtectedWindow({ BrowserWindow, session, show = false }) {
         event.preventDefault();
         callback("");
     });
-    await window.loadURL(notice);
+    await window.loadURL(url);
     return window;
 }
 

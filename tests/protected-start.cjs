@@ -1,6 +1,55 @@
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { openProtectedWindow, notice } = require("../tools/protected-start/guard.cjs");
+const { registerInterface } = require("../tools/protected-start/interface.cjs");
+
+function verifyInterfaceProtocol() {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "x98-interface-test-"));
+    const index = path.join(directory, "index.html");
+    const asset = path.join(directory, "perfis.mjs");
+    const entry = "x98-check://interface/index.html";
+    const script = "x98-check://interface/perfis.mjs";
+    try {
+        fs.writeFileSync(index, '<html><head></head><body><script type="module" src="perfis.mjs"></script></body></html>');
+        fs.writeFileSync(asset, "export const ready = true;");
+        let requestHandler;
+        const session = {
+            protocol: {
+                registerBufferProtocol(scheme, callback) {
+                    assert.equal(scheme, "x98-check");
+                    requestHandler = callback;
+                    return true;
+                }
+            }
+        };
+        const route = registerInterface(session, directory);
+        assert.equal(route.url, entry);
+        assert(route.allowsResource(entry));
+        assert(route.allowsResource(script));
+        const respond = (url, method = "GET") => {
+            let response;
+            requestHandler({ url, method }, value => { response = value; });
+            return response;
+        };
+        assert.match(respond(entry).data.toString(), /<head><meta .*connect-src 'none'.*worker-src 'none'/);
+        assert.equal(respond(script).data.toString(), "export const ready = true;");
+        assert.equal(respond(script, "POST").error, -10);
+        for (const url of ["http://127.0.0.1:3814", "file:///resources/app/iot_driver.exe",
+            "x98-check://interface/%2e%2e/guard.cjs", "x98-check://interface/perfis.mjs?other"]) {
+            assert(!route.allowsResource(url));
+            assert.equal(respond(url).error, -10);
+        }
+        fs.writeFileSync(index, "<body>Sem cabeçalho</body>");
+        assert.equal(respond(entry).error, -10);
+    } finally {
+        fs.unlinkSync(index);
+        fs.unlinkSync(asset);
+        fs.rmdirSync(directory);
+    }
+}
 
 async function run() {
     const gates = {};
@@ -56,6 +105,7 @@ async function run() {
         assert(canceled);
     }
     assert(!/<script|<iframe|<webview/i.test(decodeURIComponent(notice)));
-    console.log("PASS barreira antes da janela, cancelamento de dispositivos, rede e navegação, sem carregar driver OEM.");
+    verifyInterfaceProtocol();
+    console.log("PASS isolamento antes da janela, bloqueio de acesso e protocolo local dos arquivos da interface.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

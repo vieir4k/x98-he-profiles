@@ -7,7 +7,7 @@
 | Unidade física | Identidade 2964 e firmware USB V502 confirmados por duas respostas. A unidade observada enumera como 3151:5029, enquanto a tabela do driver associa 2964 a 3151:5030. Não houve mudança de regra de compatibilidade. |
 | Quatro slots | As duas passagens de leitura das 16 matrizes coincidiram, sem troca de slot. Isso cobre as atribuições, com HE e RGB lidos separadamente no slot ativo. |
 | HE e RGB do slot ativo | Duas leituras de atuação, soltura, Rapid Trigger e parâmetros RGB coincidiram. Não foi medida a precisão mecânica e não foram capturadas as cores individuais da pintura. |
-| Inicialização protegida | A sessão isolada foi aberta com o teclado conectado, sem carregar o aplicativo normal, o auxiliar, nem enviar consultas HID. [Procedimento e limites](INICIALIZACAO-PROTEGIDA.md). |
+| Inicialização protegida | A tela de diagnóstico e os arquivos da interface instalada abriram com o teclado conectado em um Electron isolado. O contexto seguro da interface tinha zero dispositivos WebHID concedidos e nenhuma ponte Node. Não houve consultas HID, e a entrada desktop e o auxiliar OEM ficaram fora do ensaio. [Procedimento e limites](INICIALIZACAO-PROTEGIDA.md). |
 | Continuidade | A inicialização normal conectada e a recuperação de gravação em hardware exigem ensaio separado. A assinatura do instalador continua pendente. |
 
 A CI em Windows cobre código próprio, fixtures sanitizadas, rollback sintético e reprodução do instalador. A base OEM, backups privados e resultados locais brutos permanecem fora do Git. Este trabalho mantém os P1–P3, a versão estável e o merge na main fora desta rodada.
