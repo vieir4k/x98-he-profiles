@@ -1,7 +1,10 @@
 param(
     [Parameter(Mandatory=$true)][string]$OutputPath,
     [switch]$ReadPhysical,
-    [string]$CompleteSnapCapture
+    [string]$CompleteSnapCapture,
+    [string]$SandboxCopy,
+    [string]$ValidatedRulesSha256,
+    [string]$ValidatedInterfaceList
 )
 $ErrorActionPreference = 'Stop'
 if ($ReadPhysical -and (Test-Path -LiteralPath $OutputPath)) {
@@ -10,6 +13,15 @@ if ($ReadPhysical -and (Test-Path -LiteralPath $OutputPath)) {
 Add-Type -Path (Join-Path $PSScriptRoot 'Capture.cs')
 $snapshot = [X98ReadOnly.Capture]::Test()
 if ($CompleteSnapCapture -and !$ReadPhysical) { throw 'O complemento Snap Tap exige uma captura física anterior.' }
+$guard = $null
+if ($SandboxCopy -or $ValidatedRulesSha256 -or $ValidatedInterfaceList) {
+    if (!$ReadPhysical -or $CompleteSnapCapture -or !$SandboxCopy -or !$ValidatedInterfaceList -or
+        $ValidatedRulesSha256 -notmatch '^[0-9A-Fa-f]{64}$') {
+        throw 'A leitura com a janela aberta exige a cópia física e a assinatura das regras verificadas.'
+    }
+    . (Join-Path $PSScriptRoot 'SandboxGuard.ps1')
+    $guard = New-X98SandboxGuard -Copy $SandboxCopy -RulesSha256 $ValidatedRulesSha256 -InterfaceList $ValidatedInterfaceList
+}
 if ($ReadPhysical) {
     if ($CompleteSnapCapture) {
         $prior = Get-Content -LiteralPath $CompleteSnapCapture -Raw | ConvertFrom-Json -AsHashtable
@@ -29,7 +41,8 @@ if ($ReadPhysical) {
         $prior.requests += $supplement.requests
         $snapshot = $prior
     } else {
-        $snapshot = [X98ReadOnly.Capture]::ReadPhysical($false)
+        $snapshot = [X98ReadOnly.Capture]::ReadPhysical($false, $guard)
     }
 }
+if ($guard) { Assert-X98SandboxRules -RulesSha256 $ValidatedRulesSha256 -InterfaceList $ValidatedInterfaceList }
 $snapshot | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $OutputPath -Encoding utf8

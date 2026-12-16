@@ -1,5 +1,9 @@
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 
 (async () => {
     const { createReadOnlyClient, snapshotKeys, validateSnapshot } = await import("../tools/read-only/client.mjs");
@@ -24,7 +28,8 @@ const assert = require("node:assert/strict");
     assert.throws(() => validateSnapshot({ ...snapshot, pages: {...pages, active: "00".repeat(64)} }), /inválido/);
 
     let summary;
-    const client = createReadOnlyClient(snapshot, event => { summary = event; });
+    const bridge = createReadOnlyClient(snapshot, event => { summary = event; });
+    const { client } = bridge;
     const devicePath = (await new Promise(resolve => client.watchDevList().responses.onMessage(resolve)))
         .devList[0].oneofDev.dev.path;
     assert.equal(summary.announced, true);
@@ -62,5 +67,41 @@ const assert = require("node:assert/strict");
     await client.sendMsg({devicePath, msg: mapRequest});
     assert.equal((await read()).response.msg[0], 0, "snapshot can be mutated through a reply");
     assert.deepEqual(summary.reads, { identity: 1, active: 1, "map:3:3:7": 2 });
+    await client.sendMsg({devicePath, msg: mapRequest});
+    const updatedPage = "01".repeat(64);
+    bridge.replace({...snapshot, pages: {...pages, "map:3:3:7": updatedPage}}, 1);
+    assert.equal((await read()).response.msg[0], 0, "in-flight response crossed revisions");
+    await client.sendMsg({devicePath, msg: mapRequest});
+    assert.equal((await read()).response.msg[0], 1, "desktop did not read replacement data");
+    assert.equal(summary.revision, 1);
+    assert.throws(() => bridge.replace({ ...snapshot, source: "synthetic" }, 2), /Origem/);
+    assert.throws(() => bridge.replace({ ...snapshot, pages: {} }, 2), /incompleto/);
+    assert((await client.setLightType({devicePath})).response.err);
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "x98-refresh-"));
+    try {
+        const copy = path.join(root, "x98-read-only-physical");
+        const app = path.join(copy, "resources", "app");
+        const js = path.join(app, "dist", "js");
+        fs.mkdirSync(js, { recursive: true });
+        fs.writeFileSync(path.join(js, "x98-read-only-snapshot.mjs"), "export default null");
+        const input = path.join(root, "capture.json");
+        const published = path.join(app, "x98-read-only-update.json");
+        const run = () => spawnSync(process.execPath,
+            [path.join(__dirname, "../tools/read-only/publish.mjs"), copy, input], { encoding: "utf8" });
+
+        fs.writeFileSync(input, JSON.stringify(snapshot));
+        assert.equal(run().status, 0);
+        assert.equal(JSON.parse(fs.readFileSync(published, "utf8")).revision, 1);
+        assert.equal(run().status, 0);
+        const previous = fs.readFileSync(published, "utf8");
+        assert.equal(JSON.parse(previous).revision, 2);
+        fs.writeFileSync(input, JSON.stringify({ ...snapshot, pages: {} }));
+        assert.notEqual(run().status, 0);
+        assert.equal(fs.readFileSync(published, "utf8"), previous);
+        assert.deepEqual(fs.readdirSync(app).sort(), ["dist", "x98-read-only-update.json"]);
+    } finally {
+        fs.rmSync(root, { recursive: true });
+    }
     console.log("PASS snapshot protegido, validação de parâmetros e comprimento, gravações recusadas e respostas isoladas.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

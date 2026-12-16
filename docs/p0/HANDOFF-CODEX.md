@@ -87,3 +87,21 @@ Revisão somente leitura do diff da branch, com conferência pontual das linhas 
 9. CHANGELOG salta de v1.1.1 para v1.3.0-rc.1 sem entradas 1.2.x; README não menciona a candidata nem o estado de homologação; nome do asset gerado (`dist/X98-HE-Setup-1.3.0-rc.1.exe`) difere do nome do download no README (`X98-HE-Profiles-Setup.exe`) — reconciliar ao publicar.
 
 **Considerado correto na revisão:** journal com remoção-como-commit e deduplicação canônica (P0-01); compilador fixado e build determinístico (P0-02); conjunto fechado de 14 alvos, mutex e rejeição de reparse points (P0-03); filtro por modelo e paginação anti-loop (P0-04); receipt durável e bloqueio pós-reinício no fluxo Perfis (P0-05); allowlist do cliente somente leitura e guarda de inicialização protegida falhando fechado.
+
+## Retomada no PC
+
+A referência remota recebida foi `1f575ad`. A build corrigida desse commit produziu SHA-256 `A416893C177C6B1C7AC210F164D8519AFC961C44EF6CF0C27AC63D47C0624A33`. Uma cópia isolada da 1.2.6 aceitou a instalação com permissões normais. Remoção, retorno à 1.2.6 e reinstalação passaram com os 14 arquivos conferidos a cada transição. A instalação habitual, a abertura da janela do instalador e a confirmação integrada da versão no PC continuam pendentes nesta etapa.
+
+A atualização de leitura sem reabrir pediu uma nova captura delimitada. Com as regras USB ativas e o auxiliar fechado, o coletor completou 319 consultas. A mesma instância do renderer passou da revisão 0 à 1 em aproximadamente 23 segundos e conferiu as 16 matrizes dos quatro slots, cinco teclas com Rapid Trigger no slot 1 e os parâmetros do efeito RGB. A simulação anterior também comprovou a troca para valores diferentes no mesmo processo. As evidências brutas permanecem locais. [Procedimento](../../tools/read-only/README.md)
+
+| Achado | Decisão nesta rodada |
+|---|---|
+| 1. Conteúdo na reconciliação | Corrigir antes de ensaiar gravações, preservando o bloqueio quando o conteúdo esperado divergir. A rodada atual usa só leitura. |
+| 2. Cobertura de comprovantes | Manter registrado o escopo atual de Perfis. Antes do ensaio de gravação, avaliar comprovante para RGB automático, Fn, troca de slot e reset, incluindo falhas que hoje não repetem a operação. |
+| 3. Estado local corrompido | Corrigir antes da etapa de reinício durante restauração, recuperando ou exportando os dados corrompidos sem descartá-los automaticamente. |
+| 4. Originais ausentes | Aceitar a recusa conservadora para este ensaio, que usa a cópia preservada. Retomar recuperação e instruções de reinstalação OEM na validação de distribuição. |
+| 5. Campos da verificação magnética | Corrigir a comparação de vínculo Snap Tap e tipo de switch antes de validar gravação com esses campos. O ensaio presente apenas lê a configuração. |
+| 6. Retenção do histórico do instalador | Manter os diretórios como evidência durante o P0. Definir limpeza e recuperação de metadados corrompidos antes da distribuição. |
+| 7. Evidência de transporte | O novo registro desktop identifica o transporte por captura e registra os perfis recebidos e as recusas. A atividade do auxiliar, a proteção das interfaces e a continuidade do processo são conferidas externamente. Os campos históricos do ensaio de inicialização estática ainda têm o escopo daquele cenário. |
+| 8. Limite do download da Comunidade | Verificar a rota e a biblioteca reais na etapa de Comunidade. A revisão de limite de download e descompressão segue aberta. |
+| 9. Changelog e nome dos artefatos | Reconciliar na preparação da distribuição, com a candidata ainda em homologação. |

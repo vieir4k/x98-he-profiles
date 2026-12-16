@@ -29,7 +29,32 @@ bundle = replaceOnce(bundle, 'e.autoConnect=async a=>{if(Ct){(0,e.killIotProcess
     "e.autoConnect=async a=>{await t(a);zn.receiveData();return {result:!0}}");
 bundle = replaceOnce(bundle, "})(Ya||(Ya={}));const wR=", "})(Ya||(Ya={}));Ya.killIotProcess=()=>!0;const wR=");
 bundle = replaceOnce(bundle, "async function processX98Snapshot(driver){",
-    "async function processX98Snapshot(driver){x98VerifyReadOnlyDesktop(driver);");
+    "async function processX98Snapshot(driver){x98VerifyReadOnlyDesktop(driver,x98ApplyReadOnlyView);");
+bundle += `
+async function x98ApplyReadOnlyView(driver,slot,he,rgb){
+    const device=driver.dj;
+    const configs=[];
+    for(let layer=0;layer<4;layer++){
+        const values=await driver.dev.getKeyConfig(slot,layer);
+        if(!values)throw new Error("Configuração da leitura indisponível.");
+        configs.push({profile:slot,sonProfile:layer,configs:values});
+    }
+    const keys=Un.固件读取改键ToDJ改键(configs[0].configs,he);
+    const magnetic=Un.固件读取磁轴ListToDJ磁轴List(slot,configs,he);
+    const prior=device.light.data[rgb.type];
+    device.KB改键设置.所有改键信息=le([{profile:slot,sonProfile:0,configs:keys}]);
+    device.磁轴.所有按键=le(magnetic.dj_按键磁轴设置数组);
+    device.磁轴.snapKeys=le(magnetic.dj_SnapKey数组);
+    device.磁轴.mdsKeys=le([]);
+    device.KB改键设置.当前按键层=slot;
+    driver.prev按键层索引=slot;
+    notifyX98Profile(device,slot);
+    device.light.data[rgb.type]={...prior,亮度_value:rgb.bright,速度_value:rgb.speed,
+        color_value:rgb.rgb,color_type:rgb.dazzle?"炫彩":"单色",option_value:rgb.option};
+    device.light.lightType=rgb.type;
+    driver.prevLight=rgb;
+}
+`;
 for (const [fileName, destination] of [
     ["client.mjs", "x98-read-only-client.mjs"], ["desktop.mjs", "x98-read-only-desktop.mjs"]
 ]) {

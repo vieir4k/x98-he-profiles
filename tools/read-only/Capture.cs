@@ -213,9 +213,9 @@ namespace X98ReadOnly
             return good;
         }
 
-        public static object ReadPhysical(bool snapSupplement)
+        public static object ReadPhysical(bool snapSupplement, Func<int, bool> desktopIsContained = null)
         {
-            EnsureOemClosed();
+            EnsureOemContained(desktopIsContained);
             Guid guid;
             HidD_GetHidGuid(out guid);
             uint length;
@@ -241,7 +241,7 @@ namespace X98ReadOnly
                 if (!IsTarget(handle)) throw new InvalidOperationException("A coleção exclusiva mudou.");
                 return Read(packet =>
                 {
-                    EnsureOemClosed();
+                    EnsureOemContained(desktopIsContained);
                     System.Threading.Thread.Sleep(10);
                     if (!HidD_SetFeature(handle, packet, 65)) throw new InvalidOperationException("Falha ao enviar consulta.");
                     System.Threading.Thread.Sleep(30);
@@ -252,18 +252,24 @@ namespace X98ReadOnly
             }
         }
 
-        private static void EnsureOemClosed()
+        private static void EnsureOemContained(Func<int, bool> desktopIsContained)
         {
+            bool desktopSeen = false;
             foreach (var process in Process.GetProcesses())
             {
                 using (process)
                 {
                     string name = process.ProcessName;
-                    if (name.Equals("Attack Shark Driver v4", StringComparison.OrdinalIgnoreCase) ||
-                        name.StartsWith("iot_driver", StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("A pilha OEM está aberta. Captura cancelada.");
+                    if (name.StartsWith("iot_driver", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("O auxiliar OEM está aberto. Captura cancelada.");
+                    if (!name.Equals("Attack Shark Driver v4", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (desktopIsContained == null || !desktopIsContained(process.Id))
+                        throw new InvalidOperationException("O desktop OEM está fora da sessão protegida.");
+                    desktopSeen = true;
                 }
             }
+            if (desktopIsContained != null && !desktopSeen)
+                throw new InvalidOperationException("O desktop protegido foi fechado.");
         }
 
         private static int PageCount(int column)

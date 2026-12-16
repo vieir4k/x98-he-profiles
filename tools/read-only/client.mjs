@@ -61,8 +61,8 @@ function stream(value) {
 }
 
 export function createReadOnlyClient(snapshot, audit = () => {}) {
-    const captured = validateSnapshot(snapshot);
-    const stats = {announced: false, reads: {}, denied: {}, source: snapshot.source};
+    let captured = validateSnapshot(snapshot);
+    const stats = {announced: false, reads: {}, denied: {}, source: snapshot.source, revision: 0};
     const publish = () => audit(structuredClone(stats));
     let pending;
     const ok = (data = {}) => ({response: {err: "", ...data}});
@@ -71,7 +71,7 @@ export function createReadOnlyClient(snapshot, audit = () => {}) {
         publish();
         return {response: {err: "Operação indisponível na sessão somente leitura."}};
     };
-    return new Proxy({
+    const client = new Proxy({
         async getVersion() { return ok({baseVersion: "215", timeStamp: "x98-read-only"}); },
         watchDevList() {
             stats.announced = true;
@@ -84,16 +84,16 @@ export function createReadOnlyClient(snapshot, audit = () => {}) {
             if (devicePath !== address || pending) return denied("transport");
             const key = requestKey(msg);
             if (!key) return denied(`report:${Number.isInteger(msg?.[0]) ? msg[0] : "invalid"}${msg?.[0] === 229 ? ":" + msg[1] : ""}`);
-            pending = key;
+            pending = {key, bytes: captured.get(key), revision: stats.revision};
             return ok();
         },
         async readMsg({devicePath}) {
             if (devicePath !== address || !pending) return denied("empty");
-            const key = pending;
+            const {key, bytes, revision} = pending;
             pending = undefined;
-            stats.reads[key] = (stats.reads[key] ?? 0) + 1;
+            if (revision === stats.revision) stats.reads[key] = (stats.reads[key] ?? 0) + 1;
             publish();
-            return ok({msg: captured.get(key).slice()});
+            return ok({msg: bytes.slice()});
         }
     }, {
         get(target, name) {
@@ -102,4 +102,16 @@ export function createReadOnlyClient(snapshot, audit = () => {}) {
             return async () => denied(name);
         }
     });
+    return {
+        client,
+        replace(next, revision) {
+            if (next?.source !== stats.source || !Number.isSafeInteger(revision) || revision < 0) {
+                throw new Error("Origem ou revisão da atualização inválida.");
+            }
+            captured = validateSnapshot(next);
+            stats.revision = revision;
+            stats.reads = {};
+            publish();
+        }
+    };
 }
