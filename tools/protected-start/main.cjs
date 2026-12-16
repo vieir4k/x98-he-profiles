@@ -17,6 +17,7 @@ if (interfaceRequested) {
 }
 const data = path.join(root, "protected-data");
 fs.mkdirSync(data, { recursive: true });
+const started = performance.now();
 app.setPath("userData", data);
 app.setPath("sessionData", data);
 app.disableHardwareAcceleration();
@@ -36,7 +37,7 @@ app.whenReady().then(async () => {
         protectedWindowLoaded: true, sandbox: true, contextIsolation: true, nodeIntegration: false,
         normalDriverLoaded: false, devicePermission: "deny", deviceSelection: "deny",
         vendorHelperPresentInBundle: false, hidQueries: 0, electron: process.versions.electron,
-        isolatedInterface: ui
+        readyMs: Math.round(performance.now() - started), isolatedInterface: ui
     };
     fs.writeFileSync(path.join(root, "protected-start-result.json"), JSON.stringify(report, null, 2), { flag: "wx" });
     app.quit();

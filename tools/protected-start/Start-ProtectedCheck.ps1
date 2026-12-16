@@ -17,7 +17,8 @@ if (!$before.Count) { throw 'O dispositivo 3151:5029 não está enumerado no Win
 $runtime = Get-Item -LiteralPath (Join-Path $DriverDirectory 'Attack Shark Driver v4.exe')
 if ($runtime.VersionInfo.ProductVersion -ne '3.1.12.0') { throw 'Runtime diferente do driver 3.1.12 homologado.' }
 
-$root = Join-Path ([IO.Path]::GetTempPath()) ('x98-protected-start-' + [guid]::NewGuid().ToString('N'))
+$temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
+$root = Join-Path $temp ('x98-protected-start-' + [guid]::NewGuid().ToString('N'))
 $entry = Join-Path $root 'resources/app'
 [void][IO.Directory]::CreateDirectory($entry)
 # Copy the Chromium/Electron runtime only. Do not copy the vendor resources/app or any helper.
@@ -62,7 +63,8 @@ if (!$result.protectedWindowLoaded -or $result.normalDriverLoaded -or $result.hi
     $result.devicePermission -ne 'deny' -or $result.deviceSelection -ne 'deny') {
     throw 'As garantias da janela protegida não foram observadas.'
 }
-if ($CheckVendorInterface -and (!$result.isolatedInterface.children -or $result.isolatedInterface.permittedDevices -ne 0)) {
+if ($CheckVendorInterface -and (!$result.isolatedInterface.children -or $result.isolatedInterface.permittedDevices -ne 0 -or
+    $result.isolatedInterface.domContentLoadedMs -le 0 -or $result.readyMs -le 0)) {
     throw 'A interface da candidata não satisfez o teste de isolamento.'
 }
 $result | Add-Member -NotePropertyName interfacesBefore -NotePropertyValue $before.Count
@@ -70,5 +72,10 @@ $result | Add-Member -NotePropertyName interfacesAfter -NotePropertyValue $after
 $result | Add-Member -NotePropertyName vendorStackObserved -NotePropertyValue $false
 if ($OutputPath) {
     $result | ConvertTo-Json | Set-Content -LiteralPath $OutputPath -Encoding utf8
+}
+$temporaryDirectory = Get-Item -LiteralPath $root
+if ($temporaryDirectory.Parent.FullName -eq $temp -and $temporaryDirectory.Name -match '^x98-protected-start-[0-9a-f]{32}$' -and
+    !($temporaryDirectory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    Remove-Item -LiteralPath $temporaryDirectory.FullName -Recurse -Force
 }
 $result | ConvertTo-Json

@@ -60,10 +60,12 @@ async function inspectInterface(contents) {
         }
         const children = document.querySelector("#app")?.childElementCount ?? 0;
         const permittedDevices = navigator.hid ? (await navigator.hid.getDevices()).length : null;
+        const navigation = performance.getEntriesByType("navigation")[0];
         return {
             children, secureContext: window.isSecureContext, webHidAvailable: !!navigator.hid,
             permittedDevices, nodeBridgePresent: typeof window.require !== "undefined"
-                || typeof window.process !== "undefined"
+                || typeof window.process !== "undefined",
+            domContentLoadedMs: navigation ? Math.round(navigation.domContentLoadedEventEnd) : null
         };
     })()`);
 }

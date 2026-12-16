@@ -20,10 +20,14 @@ node tests/protected-start.cjs
 ./tools/protected-start/Start-ProtectedCheck.ps1 -CheckVendorInterface
 ```
 
-A sessão verifica o par USB por Plug and Play, grava um registro na pasta temporária e encerra. A opção `-OutputPath` copia o resumo para o caminho escolhido. Ela não usa a sessão ou o banco local do driver.
+A sessão verifica o par USB por Plug and Play, grava um registro na pasta temporária e encerra. A opção `-OutputPath` copia o resumo para o caminho escolhido. O lançador remove a cópia temporária após uma sessão aprovada e preserva os arquivos de diagnóstico em caso de falha. Ela não usa a sessão ou o banco local do driver.
+
+Para comparar versões, passe `-DriverDirectory` com o diretório de cada cópia do Driver v4. O campo `readyMs` mede do início do lançador Electron até a checagem da renderização e das permissões. O campo `domContentLoadedMs` mede do início da navegação até o fim do evento `DOMContentLoaded`. Os dois excluem o preparo da cópia no PowerShell. A ordem das versões pode ser alternada para reduzir o efeito de cache e variações da máquina.
 
 ## Limite da aprovação
 
 A inicialização protegida e a renderização dos arquivos da interface passaram. O ensaio da interface cobre o carregamento inicial com o transporte bloqueado. A entrada desktop do Driver v4 ainda pode reaplicar RGB, ativar regras por aplicativo e executar lógica do fabricante. A homologação dessa entrada depende de uma barreira verificável no transporte nativo. Leituras e gravações reais dos editores ficam fora do ensaio de renderização.
+
+A entrada desktop e o auxiliar nativo são idênticos byte a byte entre a cópia 1.2.6 e a candidata instalada. O código da interface desktop usa Node para preparar e iniciar o auxiliar e tem um endpoint local na porta 3814. O bloqueio de permissões WebHID sozinho não cobre esse caminho. O próximo ensaio da entrada desktop deve controlar o auxiliar e o acesso USB de forma independente, registrar as chamadas de inicialização e demonstrar que qualquer gravação ou troca de slot é bloqueada antes do transporte.
 
 A implementação usa os mecanismos documentados de isolamento do Electron. [Acesso a dispositivos](https://www.electronjs.org/docs/latest/tutorial/devices) · [API de sessões](https://www.electronjs.org/docs/latest/api/session)
