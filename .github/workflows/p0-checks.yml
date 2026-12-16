@@ -26,6 +26,9 @@ jobs:
       - name: Exercise rollback with the PowerShell used by Setup
         shell: powershell
         run: ./tests/driver-transaction.ps1
+      - name: Verify the read-only HID plan with synthetic replies
+        shell: pwsh
+        run: ./tools/read-only/Capture.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'x98-read-only-fixture.json')
       - name: Compare two candidate builds
         shell: pwsh
         run: |

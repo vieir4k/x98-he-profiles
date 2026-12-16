@@ -1,0 +1,14 @@
+# Homologação do desktop com captura somente leitura
+
+O coletor Win32 e a interface desktop rodam em etapas separadas. O coletor opera com o driver e o auxiliar do fabricante fechados. O desktop usa uma cópia da candidata dentro da caixa Sandboxie já validada, com as interfaces do teclado fechadas no Windows. O intermediário entrega uma captura imutável ao cliente OEM local e recusa operações de escrita. A cópia retém o executável, o processo principal e os leitores do fabricante. O ponto de conexão com o auxiliar é substituído apenas na cópia.
+
+## Executar em bancada
+
+1. Rode `pwsh ./tools/read-only/Capture.ps1 -OutputPath <fixture>` para criar uma captura sintética. O coletor verifica o plano, os limites, os campos do relatório e as falhas simuladas. Execute também `node tests/read-only-desktop.cjs`.
+2. Use `node ./tools/read-only/stage.mjs <copia> <fixture>` com uma cópia descartável cujo nome termine em `x98-read-only-synthetic`. O script confere o SHA-256 do bundle antes de alterar sua integração. Rode a cópia no Sandboxie usando o lançador de homologação e habilite a verificação de ausência do auxiliar OEM. A janela sinaliza que os dados são simulados.
+3. Para a captura autorizada, feche o driver e o auxiliar e execute `pwsh ./tools/read-only/Capture.ps1 -ReadPhysical -OutputPath <captura-privada>`. O coletor exige a coleção do X98 HE 3151:5029 V502, confirma identidade 2964, recusa eco e divergências e confere o slot ativo em três pontos. O plano completo tem 319 consultas fixas, cada uma construída pelo próprio coletor. O Windows transporta uma pergunta por `HidD_SetFeature` e devolve a resposta por `HidD_GetFeature`. [API HID do Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidsdi/nf-hidsdi-hidd_setfeature)
+4. Prepare uma segunda cópia `x98-read-only-physical` com a captura. Ao iniciá-la sob bloqueio, confira o arquivo virtualizado `resources/app/x98-read-only-evidence.json`. Ele registra a identidade, as matrizes dos quatro slots, atuação, soltura, Rapid Trigger e parâmetros RGB do slot ativo. O registro também mostra as solicitações recusadas e o total de consultas USB originadas pelo desktop.
+
+O parâmetro `-CompleteSnapCapture` aceita a captura de bancada anterior com 315 consultas e adiciona a tabela Snap Tap em um lote fixo de 13 consultas. Ele verifica novamente identidade, slot e páginas de modo antes de unir os dados. O plano completo já inclui essa tabela.
+
+A captura fica no PC fora do Git. As respostas incluem os mapeamentos dos quatro slots, atuação e Rapid Trigger do slot ativo, modos magnéticos e o efeito e parâmetros básicos de RGB. Cores por tecla, conteúdo de macros, Fn e configurações magnéticas dos demais slots ficam fora do plano. A tela exibe uma captura da sessão e a atualização requer nova leitura autorizada.
