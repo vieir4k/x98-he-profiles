@@ -1285,19 +1285,20 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         if (imported && profile.lighting && profile.lighting.type !== "LightOff" &&
             !device.deviceType.lightLayout?.types?.some(mode => mode.type === profile.lighting.type))
             throw new Error("O efeito RGB é incompatível com o teclado conectado.");
+        const destination = "slot "+(index+1)+" (“"+(entry.name||defaultName(index))+"”)";
         const message = fromCommunity
             ? ["Perfil público da Comunidade",fromCommunity.author,fromCommunity.date,fromCommunity.version].filter(Boolean).join(" · ")+
-                ". Vai substituir os ajustes de “"+(entry.name||defaultName(index))+"”. A versão anterior ficará no histórico."
+                ". Vai substituir os ajustes do "+destination+". A versão anterior ficará no histórico."
             : imported
-                ? "A cópia do PC vai substituir os ajustes deste slot no teclado. A versão anterior ficará no histórico."
-                : "Os ajustes do app vão substituir os deste slot. Uma cópia ficará no PC.";
+                ? "A cópia do PC vai substituir os ajustes do "+destination+". A versão anterior ficará no histórico."
+                : "Os ajustes do app vão substituir os do "+destination+". Uma cópia ficará no PC.";
         status("Lendo o slot ativo para comparar…");
         const before = await readDeviceProfile(device,index);
         const preserveRate = profile.reportRate && before.reportRate === undefined;
         const appliedProfile = preserveRate ? {...profile,reportRate:undefined} : profile;
         const comparison = compareProfiles(before,appliedProfile);
         const action = imported ? "Aplicar" : "Salvar";
-        const details=describeBackup(appliedProfile);
+        const details = describeBackup(appliedProfile);
         if(preserveRate)details.push("A taxa atual está sem confirmação e será preservada.");
         const choice=await ask(message,details,action+" “"+profile.name+"” no slot "+(index+1)+"?",comparison,false,
             imported?"Aplicar no teclado":"Salvar no teclado",{rgb:!!(imported&&profile.lighting&&before.lighting)});
@@ -1976,43 +1977,52 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         cell.append(controls);
     }
 
+    const slotButtons=indexes.map(i=>{
+        const pick=button("",()=>{
+            selectedSlot=i;
+            editing=null;
+            draft=undefined;
+            status("");
+            if(!community.hidden)destination=i;
+            render();
+            pick.focus({preventScroll:true});
+        },true);
+        pick.removeAttribute("data-slot");
+        pick.className="x98-pick";
+        pick.dataset.focus="pick"+i;
+        const key=document.createElement("span");
+        key.className="x98-slot-key";
+        key.textContent=String(i+1);
+        const label=document.createElement("span");
+        const name=document.createTextNode("");
+        const badge=document.createElement("small");
+        label.append(name);
+        pick.append(key,label);
+        return {pick,label,name,badge};
+    });
+    find("[data-slot-list]").append(...slotButtons.map(({pick})=>pick));
+
     function render() {
         if (stopped) return;
         dismissMenus();
         panel.setAttribute("aria-busy", String(busy || !ready));
         find("[data-all]").disabled = busy || !ready;
         const focus = document.activeElement?.dataset?.focus;
-        const list = find("[data-slot-list]");
         const disabled = busy || !ready;
         if (!indexes.includes(selectedSlot)) selectedSlot = indexes.includes(active) ? active : 0;
-        list.replaceChildren();
         for (const i of indexes) {
-            const entry = slots[i];
-            const pick = button("", () => {
-                selectedSlot = i;
-                editing = null;
-                draft = undefined;
-                status("");
-                if (!community.hidden) { destination = i; }
-                render();
-                find('[data-focus="pick'+i+'"]').focus({preventScroll:true});
-            }, disabled);
-            pick.removeAttribute("data-slot");
-            pick.className = "x98-pick";
-            pick.dataset.focus = "pick" + i;
+            const entry=slots[i],{pick,label,name,badge}=slotButtons[i];
+            const current=i===active;
+            const title=entry.name||defaultName(i);
+            const state=[current&&"Em uso",entry.needsRestore&&"Cópia pendente"].filter(Boolean).join(" · ");
+            pick.disabled=disabled;
             pick.setAttribute("aria-pressed",String(i === selectedSlot));
-            const key = document.createElement("span");
-            key.className = "x98-slot-key";
-            key.textContent = String(i+1);
-            const label = document.createElement("span");
-            label.textContent = entry.name || defaultName(i);
-            if (i === active || entry.needsRestore) {
-                const badge = document.createElement("small");
-                badge.textContent = [i === active && "Em uso", entry.needsRestore && "Cópia pendente"].filter(Boolean).join(" · ");
-                label.append(badge);
-            }
-            pick.append(key,label);
-            list.append(pick);
+            if(connected&&current)pick.setAttribute("aria-current","true");
+            else pick.removeAttribute("aria-current");
+            if(name.data!==title)name.data=title;
+            if(badge.textContent!==state)badge.textContent=state;
+            if(state&&!badge.parentNode)label.append(badge);
+            if(!state&&badge.parentNode)badge.remove();
         }
         const index = selectedSlot, entry = slots[index], inUse = connected && index === active;
         const title = find(".x98-slot-title"), actions = find("[data-profile-actions]");

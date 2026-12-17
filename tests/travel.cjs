@@ -42,6 +42,8 @@ const magnets = keys.map(({ code }) => ({
   rt抬起: 0.2,
 }));
 const device = { 磁轴: { 所有按键: magnets } };
+let advancedCodes = ["2"];
+let bindingReads = 0;
 const state = {
   getCurrentDevice: () => device,
   keyboardState: {
@@ -52,7 +54,10 @@ const state = {
   supportedSwitchTypes: ["demo"],
   轴体颜色字典: { demo: 1 },
   shouldSwitchBeDisplayed: true,
-  getIs高级键改键: (code) => code === "2",
+  get 高级键_当前绑定项() {
+    bindingReads++;
+    return [{ originalKeys: advancedCodes }];
+  },
   getIs改键: () => false,
   getIs禁用: () => false,
   当前选中按键_多键: [],
@@ -76,12 +81,14 @@ const values = (i) => keys[i].values.map((el) => el.textContent);
 state.keyboardState.keys[0].isSelected = true;
 magnets[1].RT = true;
 render(view);
+assert.equal(bindingReads, 1);
 assert.deepEqual(values(0), ["2.00", "2.80"]);
 assert.deepEqual(values(1), ["2.00", "0.105", "0.20"]);
 assert.deepEqual(values(2), []);
 assert.equal(keys[0].node.dataset.highlight, "selected");
 const old = keys[0].values[0];
 for (let k = 0; k < 20; k++) render(view);
+assert.equal(bindingReads, 21);
 assert.equal(keys[0].values[0], old);
 assert.deepEqual(state.当前选中按键_多键, ["0"]);
 magnets[1].RT = false;
@@ -89,6 +96,19 @@ magnets[0].行程设置.行程按下 = 0.1;
 render(view);
 assert.deepEqual(values(0), ["0.10", "2.80"]);
 assert.equal(keys[1].node.children.length, 2);
+advancedCodes.push("3");
+render(view);
+assert.deepEqual(values(3), []);
+advancedCodes.pop();
+render(view);
+assert.deepEqual(values(3), ["2.00", "2.80"]);
+state.isFnLayer = true;
+state.系统按键 = new Set();
+const scansBeforeFn = bindingReads;
+render(view);
+assert.equal(bindingReads, scansBeforeFn);
+assert.deepEqual(values(2), ["2.00", "2.80"]);
+state.isFnLayer = false;
 state.current键盘设置页SubpageIndex = 0;
 render(view);
 assert.equal(view.travel, false);

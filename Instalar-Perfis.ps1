@@ -183,6 +183,25 @@ $keyboardRtView = [IO.File]::ReadAllText($keyboardRtSource)
 $keyboardRtView = Replace-Once $keyboardRtView 'Z=()=>{O();const w=U();return H({ref:w,onInit:S=>{' 'Z=()=>Number(e.getCurrentDevice()?.deviceType?.id)===2964?V.jsx(X98Board,{}):V.jsx(X98OriginalBoard,{}),X98OriginalBoard=()=>{O();const w=U();return H({ref:w,onInit:S=>{'
 $keyboardRtView += @'
 let x98Faces;
+const x98StarBlackAccent=new Set(["Escape","Space","Enter","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","NumpadEnter"]);
+function x98StarBlackSurface(root){
+    const source=getComputedStyle(root).getPropertyValue("--x98-star-black-image").trim().slice(1,-1);
+    if(!source.startsWith("data:image/webp;base64,"))return;
+    const image=document.createElementNS("http://www.w3.org/2000/svg","image");
+    image.setAttribute("x","-16");
+    image.setAttribute("y","-16");
+    image.setAttribute("width","964");
+    image.setAttribute("height","322");
+    image.setAttribute("aria-hidden","true");
+    image.classList.add("x98-star-black-surface");
+    image.addEventListener("load",()=>{
+        root.setAttribute("viewBox","-16 -16 964 322");
+        root.classList.add("x98-star-black");
+    },{once:true});
+    image.addEventListener("error",()=>image.remove(),{once:true});
+    root.prepend(image);
+    image.setAttribute("href",source);
+}
 function x98BoardInit(host){
     e.keyboardState=e.createKeyboardState();
     const name="Keyboard_102_SG9009_KeyMappings";
@@ -196,6 +215,10 @@ function x98BoardInit(host){
     const keys=[];
     for(const [code,node] of Object.entries(board.status.default.id)){
         const face=node.querySelector("rect"),badge=node.querySelector("path"),texts=node.querySelectorAll("text");
+        face.classList.add("x98-keycap-face");
+        face.nextElementSibling?.classList.add("x98-keycap-outline");
+        texts[0].classList.add("x98-keycap-legend");
+        if(x98StarBlackAccent.has(code))node.classList.add("x98-star-black-accent");
         const x=Number(face.getAttribute("x")),y=Number(face.getAttribute("y"));
         const w=Number(face.getAttribute("width")),h=Number(face.getAttribute("height"));
         // Anchor labels to the cap, leaving separate top and bottom bands for indicators.
@@ -224,6 +247,7 @@ function x98BoardInit(host){
         }
         keys.push({code,node,badge,number:texts[1],x,y,w,h,values:[]});
     }
+    if(keys.length===102&&board.root.getAttribute("width")==="932"&&board.root.getAttribute("height")==="289")x98StarBlackSurface(board.root);
     return {keys,board};
 }
 function x98Reading(key,index,num,precision){
@@ -254,6 +278,13 @@ function x98RefreshBoard(view){
     }
     const magnets=new Map();
     for(const magnet of device.磁轴?.所有按键||[])magnets.set(magnet.按键,magnet);
+    // The pinned OEM derives the binding list from all magnetic keys on every lookup.
+    const advancedKeys=new Set();
+    if(!e.isFnLayer){
+        for(const binding of e.高级键_当前绑定项||[]){
+            for(const code of binding.originalKeys)advancedKeys.add(code);
+        }
+    }
     const types=e.supportedSwitchTypes,colors=e.轴体颜色字典,display=e.shouldSwitchBeDisplayed;
     const precision=e.travelPrecision;
     let selected=0,rapid=0,first=null,mixed=false,firstCode="",firstMag;
@@ -261,7 +292,7 @@ function x98RefreshBoard(view){
     for(const key of view.keys){
         const code=key.code,p=state[code];
         if(!p)continue;
-        const mag=magnets.get(code),advanced=e.getIs高级键改键(code);
+        const mag=magnets.get(code),advanced=advancedKeys.has(code);
         if(p.isSelected&&mag){
             if(!selected){firstCode=String(code).replace(/^(Key|Digit)/,"");firstMag=mag}
             selected++;
