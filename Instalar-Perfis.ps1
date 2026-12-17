@@ -252,10 +252,12 @@ function x98RefreshBoard(view){
         view.travel=travel;
         view.board.root.classList.toggle("x98-travel-layer",travel);
     }
-    const magnets=new Map((device.磁轴?.所有按键||[]).map(k=>[k.按键,k]));
+    const magnets=new Map();
+    for(const magnet of device.磁轴?.所有按键||[])magnets.set(magnet.按键,magnet);
     const types=e.supportedSwitchTypes,colors=e.轴体颜色字典,display=e.shouldSwitchBeDisplayed;
     const precision=e.travelPrecision;
     let selected=0,rapid=0,first=null,mixed=false,firstCode="",firstMag;
+    let selectedCodes;
     for(const key of view.keys){
         const code=key.code,p=state[code];
         if(!p)continue;
@@ -292,9 +294,15 @@ function x98RefreshBoard(view){
             if(key.index!==index){if(key.number)r.setText(key.number,String(index));key.index=index}
         }
         if(!travel)continue;
-        if(p.isSelected&&!advanced&&!e.当前选中按键_多键.includes(code)){
-            e.当前选中按键_单键=code;
-            e.当前选中按键_多键.push(code);
+        if(p.isSelected&&!advanced){
+            const selection=e.当前选中按键_多键;
+            // Index larger selections once per refresh. The OEM still owns the ordered list.
+            if(!selectedCodes&&selection.length>=16)selectedCodes=new Set(selection);
+            if(!(selectedCodes?selectedCodes.has(code):selection.includes(code))){
+                e.当前选中按键_单键=code;
+                selection.push(code);
+                selectedCodes?.add(code);
+            }
         }
         const count=withValues?(mag.RT?3:2):0;
         while(key.values.length>count)key.values.pop().remove();

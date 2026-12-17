@@ -92,6 +92,22 @@ assert.equal(keys[1].node.children.length, 2);
 state.current键盘设置页SubpageIndex = 0;
 render(view);
 assert.equal(view.travel, false);
+
+state.current键盘设置页SubpageIndex = 1;
+for (const key of keys) state.keyboardState.keys[key.code].isSelected = true;
+const selected = ["100", "35"];
+state.当前选中按键_多键 = selected;
+const expected = [
+  ...selected,
+  ...keys.map(key => key.code).filter(code => !["2", "100", "35"].includes(code)),
+];
+render(view);
+assert.equal(state.当前选中按键_多键, selected);
+assert.deepEqual(selected, expected);
+assert.equal(state.当前选中按键_单键, "101");
+render(view);
+assert.deepEqual(selected, expected);
+
 console.log(
-  "PASS 102 keys, travel precision, RT changes, selection, advanced keys, DOM reuse",
+  "PASS 102 keys, travel precision, RT changes, ordered selection, advanced keys, DOM reuse",
 );
