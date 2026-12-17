@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121417">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>X98 HE Studio · Protótipo</title>
+  <link rel="stylesheet" href="studio.css">
+  <script src="studio.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Ir para o editor</a>
+  <header class="appbar">
+    <a class="product" href="#acionamento" translate="no"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>X98 HE</strong><small>Control Center</small></span></a>
+    <div class="app-context">
+      <label for="profile">Editando<select id="profile" name="profile"><option>Competitivo</option><option>Trabalho</option></select></label>
+      <div class="active-slot"><small>Slot ativo</small><span id="active-slot"></span></div>
+    </div>
+    <div class="demo"><span>Protótipo</span><label class="sr" for="scenario">Cenário simulado</label><select id="scenario" name="scenario">
+      <option value="normal">USB simulado</option><option value="offline">Desconectado</option><option value="pending">Ajustes pendentes</option><option value="partial">Gravação parcial</option><option value="confirmed">Gravação confirmada</option>
+    </select></div>
+  </header>
+  <div class="shell">
+    <aside class="rail">
+      <nav aria-label="Ferramentas do teclado" id="navigation"></nav>
+      <div class="device-note"><strong>Attack Shark X98 HE</strong><small>102 teclas · V502 de exemplo</small></div>
+    </aside>
+    <main id="workspace" tabindex="-1"></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="sr" id="live" role="status"></div>
+</body>
+</html>
