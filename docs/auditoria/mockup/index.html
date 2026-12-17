@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f2ec">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>X98 HE Control Center · Mockup</title>
+  <link rel="stylesheet" href="mockup.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir para o conteúdo</a>
+  <div class="preview-bar">
+    <div class="preview-label"><span class="demo-dot" aria-hidden="true"></span> Protótipo visual <span class="preview-note">· dados fictícios</span></div>
+    <div class="preview-controls">
+      <label class="scenario-control"><span>Cenário</span>
+        <select id="scenario" name="scenario">
+          <option value="default">Edição</option>
+          <option value="offline">Desconectado</option>
+          <option value="pending">Alterações pendentes</option>
+          <option value="success">Gravação confirmada</option>
+          <option value="failed">Gravação parcial</option>
+        </select>
+      </label>
+      <div class="theme-control" role="group" aria-label="Aparência do mockup">
+        <button type="button" data-action="theme" data-value="light" aria-pressed="true"><span data-icon="sun"></span> Claro</button>
+        <button type="button" data-action="theme" data-value="dark" aria-pressed="false"><span data-icon="moon"></span> Escuro</button>
+      </div>
+    </div>
+  </div>
+  <div class="app">
+    <aside class="sidebar">
+      <a href="#teclado" class="identity" translate="no">
+        <span class="product-mark" data-icon="mark"></span>
+        <span><strong>X98 HE</strong><small>Control Center</small></span>
+      </a>
+      <nav class="nav" aria-label="Navegação principal">
+        <a href="#teclado" data-nav="teclado"><span data-icon="keyboard"></span>Teclado</a>
+        <a href="#biblioteca" data-nav="biblioteca"><span data-icon="library"></span>Biblioteca</a>
+        <a href="#comunidade" data-nav="comunidade"><span data-icon="community"></span>Comunidade</a>
+        <a href="#manutencao" data-nav="manutencao"><span data-icon="settings"></span>Manutenção</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="device-tile">
+          <span data-icon="keyboard"></span>
+          <div><strong>Attack Shark X98 HE</strong><small id="device-status">USB simulado · V502</small></div>
+        </div>
+        <button class="references-button" type="button" data-action="references"><span data-icon="info"></span> Referências de design</button>
+      </div>
+    </aside>
+    <main id="main" class="main" tabindex="-1">
+      <header class="session" id="session" aria-label="Contexto de edição"></header>
+      <div id="view" class="view"></div>
+    </main>
+  </div>
+  <dialog id="dialog" class="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="announcement" class="visually-hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
