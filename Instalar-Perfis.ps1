@@ -16,7 +16,7 @@ $encode = New-Object System.Text.UTF8Encoding($false)
 $packageManifest = Join-Path $PSScriptRoot 'Patch-SHA256.psd1'
 if (Test-Path -LiteralPath $packageManifest) {
     $expectedPackage = Import-PowerShellDataFile -LiteralPath $packageManifest
-    foreach ($file in 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css') {
+    foreach ($file in 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css','Indicadores-Windows.cs') {
         if (!$expectedPackage.ContainsKey($file) -or (Get-X98Hash (Join-Path $PSScriptRoot $file)) -ne $expectedPackage[$file]) {
             throw "O pacote de instalação está incompleto ou foi alterado: $file."
         }
@@ -703,18 +703,21 @@ function x98Image(source,className,x,y,width,height){
     return {image,load:()=>image.setAttribute("href",source)};
 }
 const x98HostLocks={ NumLock:null, CapsLock:null };
+const x98PhysicalLamps={ W:null, OS:null };
 function x98UpdateLamps(group){
     const pt=v.languageCode==="pt";
     const labels=[];
     for(const lamp of group.querySelectorAll("rect")){
         const {lock}=lamp.dataset;
-        const value=x98HostLocks[lock];
+        const value=Object.hasOwn(x98HostLocks,lock)?x98HostLocks[lock]:x98PhysicalLamps[lock];
         const state=value===undefined||value===null?"unknown":value?"on":"off";
         lamp.dataset.state=state;
         const text=state==="unknown"?(pt?"sem leitura":"unavailable"):state==="on"?(pt?"ligado":"on"):(pt?"desligado":"off");
-        labels.push(lock+" "+text);
+        const label=lock==="W"?(pt?"Bloqueio da tecla Windows":"Windows key lock"):
+            lock==="OS"?(pt?"Modo Mac":"Mac mode"):lock;
+        labels.push(label+" "+text);
     }
-    const description=(pt?"Indicadores de bloqueio do sistema. ":"System lock indicators. ")+labels.join(", ");
+    const description=(pt?"Indicadores do teclado. ":"Keyboard indicators. ")+labels.join(", ");
     group.firstElementChild.textContent=description;
     group.setAttribute("aria-label",description);
 }
@@ -747,6 +750,34 @@ function x98ObserveHostLocks(){
     document.addEventListener("keyup",read,true);
     window.addEventListener("blur",()=>x98SetHostLocks(null,null));
 }
+function x98SetPhysicalLamps(state){
+    if(!state||!Object.hasOwn(state,"W")||!Object.hasOwn(state,"OS")||
+        ![state.W,state.OS].every(value=>value===null||typeof value==="boolean"))return;
+    if(x98PhysicalLamps.W===state.W&&x98PhysicalLamps.OS===state.OS)return;
+    Object.assign(x98PhysicalLamps,{W:state.W,OS:state.OS});
+    document.querySelectorAll(".x98-lock-lamps").forEach(x98UpdateLamps);
+}
+function x98ObservePhysicalLamps(){
+    if(typeof window.require!=="function"){
+        window.addEventListener("x98-passive-indicators",event=>x98SetPhysicalLamps(event.detail));
+        return;
+    }
+    const process=window.require("process");
+    if(process.platform!=="win32"||!process.env.SystemRoot)return;
+    const exe=window.require("path").join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
+    const observer=window.require("child_process").spawn(exe,
+        ["-NoLogo","-NoProfile","-NonInteractive","-STA","-EncodedCommand","__X98_INDICATOR_OBSERVER__"],
+        {windowsHide:true,stdio:["pipe","pipe","ignore"]});
+    const clear=()=>x98SetPhysicalLamps({W:null,OS:null});
+    observer.on("error",clear);
+    observer.on("close",clear);
+    const stream=window.require("readline").createInterface({input:observer.stdout});
+    stream.on("line",line=>{
+        if(line.length>80)return;
+        try{x98SetPhysicalLamps(JSON.parse(line));}catch{}
+    });
+    window.addEventListener("pagehide",()=>observer.stdin.destroy(),{once:true});
+}
 function x98MountStarBlack(root){
     if(root.querySelector(".x98-star-black-surface"))return;
     const source=x98Asset("--x98-star-black-image");
@@ -761,28 +792,25 @@ function x98MountStarBlack(root){
     root.prepend(image);
     load();
 }
+function x98SwitchFrame(mm){
+    return Math.min(14,Math.max(0,Math.round((Number.isFinite(mm)?mm:0)*4)));
+}
 function x98MountSwitch(root,original){
     if(!original)return;
-    const housing=x98Asset("--x98-switch-housing"), stem=x98Asset("--x98-switch-stem");
-    if(!housing||!stem)return;
-    const parts=[x98Image(housing,"x98-switch-housing",0,0,120,120),
-        x98Image(stem,"x98-switch-stem",0,0,120,120)];
-    let loaded=0;
-    for(const part of parts){
-        part.image.addEventListener("load",()=>{
-            if(++loaded===2){
-                root.setAttribute("viewBox","0 0 120 120");
-                root.classList.add("x98-switch-render");
-            }
-        },{once:true});
-        part.image.addEventListener("error",()=>{for(const item of parts)item.image.remove()},{once:true});
-        root.append(part.image);
-        part.load();
-    }
+    const strip=x98Asset("--x98-switch-travel");
+    if(!strip)return;
+    const {image,load}=x98Image(strip,"x98-switch-poses",0,0,120,1800);
+    image.addEventListener("load",()=>{
+        root.setAttribute("viewBox","0 0 120 120");
+        root.classList.add("x98-switch-render");
+    },{once:true});
+    image.addEventListener("error",()=>image.remove(),{once:true});
+    root.append(image);
+    load();
 }
 function x98SwitchDepth(root,original,depth){
-    const stem=root.querySelector(".x98-switch-stem");
-    if(stem)stem.setAttribute("transform","translate(0 "+depth*.58+")");
+    const poses=root.querySelector(".x98-switch-poses");
+    if(poses)poses.setAttribute("y",-120*x98SwitchFrame(depth/4));
     original.style.transform="translateY("+depth+"px)";
 }
 function x98NavigateKeys(keys,root,paint=false){
@@ -940,19 +968,54 @@ function x98MakePressSound(context){
     }
     return sound;
 }
+function x98TestActuation(travel){
+    const mm=travel?.行程按下;
+    if(travel?.type!=="行程设置"||!Number.isFinite(mm)||mm<0)return null;
+    return {mm,keycap:Math.min(4,mm),pitch:1.10-Math.min(5,mm)*.035};
+}
+const x98TravelMaps=new WeakMap();
+function x98LiveTravel(frame,keys){
+    if(!keys||frame?.schema!==1||frame.model!==2964||frame.firmware!==1282||
+        !["physical","synthetic"].includes(frame.source)||!Number.isInteger(frame.slot)||frame.slot<0||frame.slot>3||
+        !Number.isInteger(frame.ms)||frame.ms<0||frame.ms>125000||
+        ![frame.live,frame.actuation].every(values=>Array.isArray(values)&&values.length===128&&
+            values.every(value=>Number.isInteger(value)&&value>=0&&value<=1200))||
+        (frame.stale!==undefined&&(!Array.isArray(frame.stale)||frame.stale.length>128||
+            !frame.stale.every(index=>Number.isInteger(index)&&index>=0&&index<128&&frame.live[index]===0))))return null;
+    const held=new Map(),withoutRecent=new Set(),stale=new Set(frame.stale);
+    for(const [code,index] of keys){
+        const mm=frame.live[index]/200, point=frame.actuation[index]/200;
+        if(stale.has(index))withoutRecent.add(code);
+        if(mm>0&&code!=="Fn")held.set(code,{mm,point,keycap:Math.min(4,mm)});
+    }
+    return {source:frame.source,slot:frame.slot,ms:frame.ms,held,withoutRecent};
+}
 function ProfileX98QuickTest(){
     const pt=v.languageCode==="pt",ref=h.useRef(null),opener=h.useRef(null),pad=h.useRef(null);
-    const live=h.useRef(null),updateLive=h.useRef(null),audio=h.useRef(null),held=h.useRef(new Set());
-    const fresh=()=>({down:0,up:0,peak:0,keys:{},last:"",travel:0,values:[]});
+    const live=h.useRef(null),updateLive=h.useRef(null),audio=h.useRef(null),held=h.useRef(new Map());
+    const inputs=h.useRef(new Map()),pointers=h.useRef(new Map());
+    const protectedTravel=window.x98ProtectedTravel===true;
+    const fresh=()=>({down:0,up:0,peak:0,keys:{},observed:{},last:"",travel:0,values:[],perKeyCourse:false});
     const [round,setRound]=h.useState(0),[sessions,update]=h.useState(()=>[fresh(),fresh()]);
     const [stream,toggle]=h.useState(false);
     const device=v.getCurrentDevice(),result=sessions[round];
     const [showHeat,heat]=h.useState(false);
     const [monitor,setMonitor]=h.useState(false),[pressed,setPressed]=h.useState([]);
+    const [sample,setSample]=h.useState(null);
+    const [travelStatus,setTravelStatus]=h.useState(null);
     const [reactive,setReactive]=h.useState(true),[sound,setSound]=h.useState(false);
+    const soundEnabled=h.useRef(sound);
+    soundEnabled.current=sound;
     const [audioMessage,setAudioMessage]=h.useState("");
+    const [recentKey,setRecentKey]=h.useState("");
+    const usingLiveTravel=travelStatus?.kind==="active";
+    const usingSensor=usingLiveTravel||Boolean(sample);
+    const lastKey=recentKey||result.last;
+    const observed=result.observed[lastKey];
+    const lastMotion=usingSensor?sample?.held.get(lastKey):held.current.get(lastKey);
+    const byKey=usingSensor?sample?.held:held.current;
     const liveState=h.useRef(null);
-    liveState.current={pressed,reactive,usage:result.keys,showHeat};
+    liveState.current={pressed,reactive,usage:result.keys,showHeat,actuation:byKey};
     const [showValues,setValues]=h.useState(()=>localStorage.getItem("x98-he-overlay-values")==="true");
     function toggleValues(){
         const next=!showValues;
@@ -963,15 +1026,29 @@ function ProfileX98QuickTest(){
     const change=fn=>update(prev=>prev.map((item,i)=>i===round?fn(item):item));
     function release(){
         if(!held.current.size)return;
+        inputs.current.clear();
+        pointers.current.clear();
         held.current.clear();
         setPressed([]);
     }
     function clear(){
         release();toggle(false);heat(false);setMonitor(false);setRound(0);update([fresh(),fresh()]);
+        setSample(null);setRecentKey("");
+        if(!protectedTravel)setTravelStatus(null);
         const context=audio.current?.context;
         audio.current=null;
         if(context)void context.close().catch(()=>{});
         setSound(false);setAudioMessage("");
+    }
+    function playKey(key,pitch=1){
+        if(!soundEnabled.current||audio.current?.context.state!=="running")return;
+        const {context,buffer}=audio.current;
+        const cue=context.createBufferSource();
+        cue.buffer=buffer;
+        const capPitch=["Space","Enter","Backspace","NumpadEnter"].includes(key)?.87:1;
+        cue.playbackRate.value=capPitch*pitch;
+        cue.connect(context.destination);
+        cue.start();
     }
     async function toggleSound(){
         if(sound){setSound(false);return}
@@ -986,6 +1063,59 @@ function ProfileX98QuickTest(){
     }
     h.useEffect(()=>()=>{if(audio.current)void audio.current.context.close().catch(()=>{})},[]);
     h.useEffect(()=>{
+        if(!monitor)return;
+        let expires, previous;
+        const reset=()=>{clearTimeout(expires);previous=undefined;setSample(null)};
+        const receive=event=>{
+            if(!ref.current?.open||document.hidden||device!==v.getCurrentDevice())return;
+            if(event.detail===null){reset();return}
+            const frame=x98LiveTravel(event.detail,x98TravelMaps.get(device));
+            if(!frame||previous&&(previous.slot!==frame.slot||previous.source!==frame.source||frame.ms<=previous.ms))return;
+            if(!previous&&!frame.held.size)return;
+            let moved="",difference=0;
+            for(const [code,motion] of frame.held){
+                const prior=previous?.held.get(code);
+                const delta=Math.abs(motion.mm-(prior?.mm??0));
+                if(delta>difference){moved=code;difference=delta}
+            }
+            if(moved)setRecentKey(moved);
+            const peak=Math.max(0,...[...frame.held.values()].map(value=>value.mm));
+            if(peak||previous?.held.size)change(old=>{
+                const observed={...old.observed};
+                for(const [code,motion] of frame.held){
+                    const prior=observed[code];
+                    if(prior?.point!==motion.point||motion.mm>prior.peak)
+                        observed[code]={peak:motion.mm,point:motion.point};
+                }
+                return {...old,observed,travel:Math.max(old.travel,peak),values:[...old.values.slice(-119),peak],perKeyCourse:true};
+            });
+            previous=frame;
+            setSample(frame);
+            clearTimeout(expires);
+            expires=setTimeout(reset,event.detail.acquisition==="stream"?2400:1000);
+        };
+        window.addEventListener("x98-passive-key-travel",receive);
+        document.addEventListener("visibilitychange",reset);
+        return ()=>{clearTimeout(expires);window.removeEventListener("x98-passive-key-travel",receive);
+            document.removeEventListener("visibilitychange",reset)};
+    },[monitor,device,round]);
+    h.useEffect(()=>{
+        if(!monitor&&!protectedTravel)return;
+        const receive=event=>{
+            const status=event.detail;
+            if((!ref.current?.open&&!protectedTravel)||!["starting","active","stopping","closed"].includes(status?.kind))return;
+            if(status.kind==="active"&&(!Number.isInteger(status.slot)||status.slot<0||status.slot>3))return;
+            if(status.kind==="starting"){
+                setRecentKey("");setSample(null);
+                update(prev=>prev.map(item=>({...item,observed:{}})));
+            }
+            if(status.kind!=="closed")toggle(false);
+            setTravelStatus(status);
+        };
+        window.addEventListener("x98-travel-session",receive);
+        return ()=>window.removeEventListener("x98-travel-session",receive);
+    },[monitor,protectedTravel]);
+    h.useEffect(()=>{
         const board=live.current;
         if(!monitor||!board)return;
         let current=true;
@@ -996,7 +1126,7 @@ function ProfileX98QuickTest(){
         }).catch(()=>{});
         return()=>{current=false;updateLive.current=null};
     },[monitor]);
-    h.useEffect(()=>{updateLive.current?.(liveState.current)},[pressed,reactive,result.keys,showHeat]);
+    h.useEffect(()=>{updateLive.current?.(liveState.current)},[pressed,reactive,result.keys,showHeat,sample,usingSensor]);
     h.useEffect(()=>{
         if(!stream||!device?.磁轴)return;
         const state=device.磁轴;
@@ -1009,44 +1139,84 @@ function ProfileX98QuickTest(){
             if(!Number.isFinite(value)||value<0||value>10)return;
             if(!value&&!frame)return;
             frame++;
-            change(old=>({...old,travel:Math.max(old.travel,value),values:[...old.values.slice(-119),value]}));
+            change(old=>({...old,travel:Math.max(old.travel,value),values:[...old.values.slice(-119),value],perKeyCourse:false}));
         },50);
         return ()=>{clearInterval(sample);if(!previous){state.模拟测试_是否开始=false;state.模拟测试数值=0}};
     },[stream,round,device]);
-    function handle(event,down){
-        const key=event.code;
-        if(event.key==="Escape"||event.key==="Tab"||event.isComposing||!key)return;
-        const modifier=/^(Alt|Control|Meta)(Left|Right)$/.test(key),shortcut=event.altKey||event.ctrlKey||event.metaKey;
-        if(down&&shortcut&&!modifier)return;
-        if(down?(event.repeat||held.current.has(key)):!held.current.has(key))return;
-        if(!shortcut&&!modifier)event.preventDefault();
-        event.stopPropagation();
-        if(down)held.current.add(key);else held.current.delete(key);
-        setPressed(Array.from(held.current));
-        if(down&&sound&&audio.current?.context.state==="running"){
-            const {context,buffer}=audio.current;
-            const cue=context.createBufferSource();
-            cue.buffer=buffer;
-            cue.playbackRate.value=["Space","Enter","Backspace","NumpadEnter"].includes(key)?.87:1;
-            cue.connect(context.destination);
-            cue.start();
+    function press(key,down,source){
+        if(down){
+            if(!inputs.current.has(key))inputs.current.set(key,new Set());
+            const sources=inputs.current.get(key);
+            sources.add(source);
+            if(held.current.has(key))return;
+        }else{
+            const sources=inputs.current.get(key);
+            if(!sources?.delete(source)||sources.size)return;
+            inputs.current.delete(key);
+        }
+        const item=down&&device?.磁轴?.所有按键?.find(entry=>entry.按键===key);
+        const motion=item?x98TestActuation(item.行程设置):null;
+        if(down)held.current.set(key,motion);else held.current.delete(key);
+        setPressed(Array.from(held.current.keys()));
+        if(down){
+            setRecentKey(key);
+            playKey(key,usingSensor?undefined:motion?.pitch);
         }
         const peak=held.current.size;
         change(prev=>({...prev,down:prev.down+Number(down),up:prev.up+Number(!down),last:key,
             peak:Math.max(prev.peak,peak),keys:down?{...prev.keys,[key]:(prev.keys[key]||0)+1}:prev.keys}));
     }
+    function handle(event,down){
+        const key=event.code;
+        if(event.key==="Escape"||event.key==="Tab"||event.isComposing||!key||event.repeat)return;
+        const modifier=/^(Alt|Control|Meta)(Left|Right)$/.test(key),shortcut=event.altKey||event.ctrlKey||event.metaKey;
+        if(down&&shortcut&&!modifier)return;
+        if(!shortcut&&!modifier)event.preventDefault();
+        event.stopPropagation();
+        press(key,down,"keyboard");
+    }
+    function pressPointer(event){
+        const key=event.target.closest?.("[data-key]")?.dataset.key;
+        if(!key||key==="Fn"||event.button!==0)return;
+        event.preventDefault();
+        pad.current?.focus();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pointers.current.set(event.pointerId,key);
+        press(key,true,event.pointerId);
+    }
+    function releasePointer(event){
+        const key=pointers.current.get(event.pointerId);
+        if(!key)return;
+        pointers.current.delete(event.pointerId);
+        press(key,false,event.pointerId);
+    }
     const action=(text,onClick,active=false,disabled=false)=>d.jsx("button",{type:"button",className:"x98-action",
         "aria-pressed":active,disabled,onClick:()=>{onClick();pad.current?.focus()},children:text},text);
-    // Values come from the editor. The USB travel stream has no key identity.
-    const last=result.last&&device?.磁轴?.所有按键?.find(key=>key.按键===result.last);
-    const mm=value=>Number.isFinite(value)?new Intl.NumberFormat("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:3}).format(value)+" mm":"—";
+    // Fall back to editor values during the digital preview.
+    const last=!observed&&!sample&&result.last&&device?.磁轴?.所有按键?.find(key=>key.按键===result.last);
+    const mm=value=>Number.isFinite(value)?new Intl.NumberFormat(pt?"pt-BR":"en",{minimumFractionDigits:2,maximumFractionDigits:3}).format(value)+" mm":"—";
     const readouts=last?.行程设置?.type==="行程设置"?[
         ["Acionamento",mm(last.行程设置.行程按下)],["Rapid Trigger",last.RT?"Ligado":"Desligado"],
         ...(last.RT?[["RT ao pressionar",mm(last.rt按下)],["RT ao soltar",mm(last.rt抬起)]]:[["Soltura",mm(last.行程设置.行程抬起)]])
     ]:[];
     const points=result.values.map((n,i)=>i*4+","+(98-94*n/Math.max(4,result.travel))).join(" ");
-    const lastName=result.last&&(b.keyCodeToDisplayText?.[result.last]||result.last.replace(/^(Key|Digit)/,""));
-    const switchBody=monitor&&x98Asset("--x98-switch-housing"),switchStem=monitor&&x98Asset("--x98-switch-stem");
+    const lastName=lastKey&&(b.keyCodeToDisplayText?.[lastKey]||lastKey.replace(/^(Key|Digit)/,""));
+    const switchStrip=monitor&&x98Asset("--x98-switch-travel");
+    const switchFrame=x98SwitchFrame(lastMotion?.mm);
+    const preparingTravel=travelStatus?.kind==="starting";
+    const stoppingTravel=travelStatus?.kind==="stopping";
+    const canStartTravel=travelStatus?.canStart!==false;
+    const withoutRecent=observed&&(!sample||sample.withoutRecent.has(lastKey));
+    const reportedInput=pressed.includes(lastKey);
+    const lastLabel=lastName?lastName+(reportedInput?(pt?" pressionada":" pressed"):
+        withoutRecent?(usingLiveTravel?(pt?" · Sem leitura recente":" · No recent sample"):(pt?" · Última leitura":" · Last reading")):
+        lastMotion?(pt?" · Em movimento":" · Moving"):(pt?" solta":" released")):(pt?"Aguardando tecla":"Waiting for a key");
+    const travelLabel=usingLiveTravel?(pt?"Telemetria ao vivo · Slot ativo ":"Live travel · Active slot ")+(travelStatus.slot+1):
+        preparingTravel?(pt?"Conferindo acionamento do slot ativo…":"Checking active slot actuation…"):
+        stoppingTravel?(pt?"Encerrando telemetria…":"Stopping live travel…"):
+        !canStartTravel?(pt?"Não foi possível confirmar o desligamento da telemetria":"Could not confirm that telemetry stopped"):
+        travelStatus?.kind==="closed"?(travelStatus.ok?(pt?"Telemetria encerrada":"Travel session ended"):
+        (pt?"Telemetria interrompida":"Travel session interrupted")):null;
     return d.jsxs(d.Fragment,{children:[
         d.jsx("small",{className:"x98-selection-summary",role:"status","aria-live":"polite"}),
         d.jsx("button",{type:"button",className:"x98-action","aria-pressed":showValues,onClick:toggleValues,children:pt?"Valores nas teclas":"Values on keys"}),
@@ -1055,7 +1225,15 @@ function ProfileX98QuickTest(){
             onKeyDown:event=>{if(event.key==="Escape"){event.preventDefault();ref.current.close()}},"aria-label":"Teste comparativo",children:[
             d.jsxs("div",{className:"x98-lab-dialog-head",children:[d.jsx("h2",{children:"Teste rápido · A/B"}),
                 d.jsx("button",{type:"button",className:"x98-action",onClick:()=>ref.current.close(),children:"Fechar"})]}),
-            d.jsx(X98EditorSlot,{}),d.jsx("p",{children:"Com a área de teste em foco, pressione uma tecla física para ver a luz e o movimento. As rodadas A e B ficam disponíveis até fechar a janela."}),
+            travelLabel?d.jsx("span",{className:"x98-editor-slot",role:"status",children:travelLabel}):
+            sample?d.jsx("span",{className:"x98-editor-slot",role:"status",children:sample.source==="physical"?
+                (pt?"Curso por USB · Slot ativo ":"USB travel · Active slot ")+(sample.slot+1):
+                (pt?"Demonstração de curso · Slot ":"Travel demo · Slot ")+(sample.slot+1)}):
+            protectedTravel?d.jsx("span",{className:"x98-editor-slot",children:pt?"Slot ativo pendente de leitura":"Active slot pending verification"}):d.jsx(X98EditorSlot,{}),
+            d.jsx("p",{children:usingLiveTravel?(pt?"Pode apertar as teclas. O switch acompanha o curso informado pelo teclado.":"Press the keys now. The switch follows the travel reported by the keyboard."):
+                protectedTravel?(pt?"A sessão USB lê o acionamento do slot ativo e habilita a telemetria temporária por até 2 minutos. A gravação de configurações está bloqueada.":"The USB session reads active slot actuation and enables temporary telemetry for up to 2 minutes. Configuration writes are blocked."):
+                sample?(pt?"O switch acompanha o curso informado pelo teclado.":"The switch follows the travel reported by the keyboard."):
+                pt?"Clique em uma tecla ou pressione-a com a área de teste em foco. A prévia usa o ponto de acionamento configurado.":"Click a key or press it with the test area focused. The preview uses its configured actuation point."}),
             d.jsx("div",{className:"x98-rounds",children:sessions.map((item,i)=>d.jsxs("button",{type:"button","aria-pressed":round===i,
                 onClick:()=>{setRound(i);release();pad.current.focus()},children:[
                 d.jsx("strong",{children:"Rodada "+(i?"B":"A")}),
@@ -1064,13 +1242,18 @@ function ProfileX98QuickTest(){
             ]},i))}),
             d.jsxs("div",{className:"x98-test-pad x98-live-pad",tabIndex:0,ref:pad,role:"group","aria-label":"Pressione as teclas para testar",
                 onBlur:release,onKeyDown:e=>handle(e,true),onKeyUp:e=>handle(e,false),children:[
-                d.jsx("div",{className:"x98-live-board",ref:live}),
-                d.jsxs("div",{className:"x98-live-switch","data-down":pressed.length>0,children:[
-                    switchBody&&switchStem&&d.jsxs("svg",{viewBox:"0 0 120 120","aria-hidden":true,children:[
-                        d.jsx("image",{href:switchBody,width:120,height:120}),
-                        d.jsx("image",{className:"x98-live-stem",href:switchStem,width:120,height:120})]}),
-                    d.jsx("strong",{role:"status",children:lastName?(pressed.includes(result.last)?lastName+" pressionada":lastName+" solta"):"Aguardando tecla"}),
-                    d.jsx("small",{children:"Animação do switch"})
+                d.jsx("div",{className:"x98-live-board",ref:live,onPointerDown:pressPointer,
+                    onPointerUp:releasePointer,onPointerCancel:releasePointer,onLostPointerCapture:releasePointer}),
+                d.jsxs("div",{className:"x98-live-switch","data-down":Boolean(lastMotion),children:[
+                    switchStrip&&d.jsx("svg",{viewBox:"0 0 120 120","aria-hidden":true,children:
+                        d.jsx("image",{className:"x98-switch-poses",href:switchStrip,width:120,height:1800,
+                            y:-120*switchFrame})}),
+                    d.jsx("strong",{role:"status",children:lastLabel}),
+                    observed&&!withoutRecent?d.jsx("small",{children:(pt?"Curso · ":"Travel · ")+mm(lastMotion?.mm??0)}):null,
+                    d.jsx("small",{children:observed?(pt?"Acionamento configurado · ":"Configured actuation · ")+mm(observed.point):last?.行程设置?.type==="行程设置"?
+                        (pt?"Acionamento configurado · ":"Configured actuation · ")+mm(last.行程设置.行程按下):
+                        pt?"Acionamento sem leitura":"Actuation unavailable"}),
+                    observed?d.jsx("small",{children:(pt?"Pico na rodada · ":"Round peak · ")+mm(observed.peak)}):null
                 ]})
             ]}),
             d.jsxs("div",{className:"x98-options x98-test-feedback",children:[
@@ -1085,14 +1268,20 @@ function ProfileX98QuickTest(){
             d.jsxs("div",{className:"x98-options",children:[
                 action("Zerar rodada",()=>{release();change(fresh)}),
                 action("Mapa de uso",()=>heat(!showHeat),showHeat),
-                action(stream?"Parar gráfico":"Iniciar gráfico de curso",()=>toggle(!stream),stream,!device?.isOnline||!device?.磁轴||device.deviceType.connect!=="usb")]}),
+                protectedTravel&&!(preparingTravel||usingLiveTravel||stoppingTravel)&&action(pt?"Iniciar telemetria USB":"Start USB telemetry",
+                    ()=>window.dispatchEvent(new Event("x98-start-travel")),false,!canStartTravel),
+                !protectedTravel&&!preparingTravel&&!usingLiveTravel&&action(stream?"Parar gráfico":"Iniciar gráfico de curso",()=>toggle(!stream),stream,
+                    !device?.isOnline||!device?.磁轴||device.deviceType.connect!=="usb"),
+                (preparingTravel||usingLiveTravel||stoppingTravel)&&action(pt?"Parar telemetria":"Stop live travel",()=>window.dispatchEvent(new Event("x98-stop-travel")),false,stoppingTravel)]}),
             showHeat&&d.jsx("p",{role:"status",children:Object.entries(result.keys).sort((a,b)=>b[1]-a[1]).slice(0,8)
                 .map(([key,total])=>(b.keyCodeToDisplayText?.[key]||key)+" × "+total).join(" · ")||"Nenhuma tecla registrada."}),
             (stream||points)&&d.jsxs("div",{className:"x98-chart",children:[
-                d.jsx("p",{children:points?"Curso informado pelo driver · "+result.values.at(-1).toFixed(2).replace(".",",")+" mm":"Aguardando uma leitura de curso por USB. Pressione uma tecla."}),
+                d.jsx("p",{children:points?(result.perKeyCourse?"Pico da última amostra · ":"Curso informado pelo driver · ")+
+                    result.values.at(-1).toFixed(2).replace(".",",")+" mm":"Aguardando uma leitura de curso por USB. Pressione uma tecla."}),
                 d.jsx("svg",{viewBox:"0 0 480 100",role:"img","aria-label":"Curso magnético ao longo da rodada",children:
                     d.jsx("polyline",{fill:"none",stroke:"#ffd633",strokeWidth:2,points})}),
-                d.jsx("small",{children:"Últimas 120 leituras do sinal de curso. O sinal não identifica a tecla nem mede latência."})]})
+                d.jsx("small",{children:result.perKeyCourse?"Maior curso entre as teclas em cada uma das últimas 120 amostras.":
+                    "Últimas 120 leituras do sinal de curso. O sinal não identifica a tecla nem mede latência."})]})
         ]})
     ]});
 }
@@ -1821,6 +2010,16 @@ function readX98Magnetic(dev){
 }
 async function processX98Snapshot(driver){
     const device=driver.dj, request=x98SnapshotRequests.get(device);
+    if(device.deviceType?.id===2964&&device.deviceType.version?.usb===0x0502&&
+        driver.dev?.defaultMatrix?.length===512&&!x98TravelMaps.has(device)){
+        const positions=new Map();
+        for(let i=0;i<128;i++){
+            const hid=Zi.matrixToHid(driver.dev.defaultMatrix.slice(i*4,i*4+4));
+            const code=hid&&ue.hidCodeMapHtmlCode(hid);
+            if(code)positions.set(code,i);
+        }
+        x98TravelMaps.set(device,positions);
+    }
     if(!request||request.started||device.按键修改动作||
         device.读取设备状态事件!=="none_调用结束"||device.恢复默认状态事件!=="none_调用结束")return;
     request.started=true;
@@ -3495,6 +3694,7 @@ function startX98Shell(){
     });
     app.before(skip);
     x98ObserveHostLocks();
+    x98ObservePhysicalLamps();
     Are({div:app});
 }
 if(localStorage.getItem("x98-backup-journal-v1")){
@@ -3615,6 +3815,12 @@ ConvertTo-Json -InputObject @($values) -Compress
 '@
 $encodedUsbProbe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($x98UsbIntervalProbe.Replace("`r`n", "`n")))
 $bundle = Replace-Once $bundle '__X98_USB_INTERVAL_PROBE__' $encodedUsbProbe
+$indicatorSource = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Indicadores-Windows.cs')).Replace("`r`n", "`n")
+$indicatorCommand = "`$ErrorActionPreference='Stop'`nAdd-Type -ReferencedAssemblies 'System.dll','System.Windows.Forms.dll' -TypeDefinition @'`n" +
+    $indicatorSource.TrimEnd() + "`n'@`n[X98WindowsIndicators]::Run()"
+$encodedIndicatorObserver = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($indicatorCommand))
+if ($encodedIndicatorObserver.Length -gt 30000) { throw 'O observador de indicadores excede o limite de lançamento do Windows.' }
+$bundle = Replace-Once $bundle '__X98_INDICATOR_OBSERVER__' $encodedIndicatorObserver
 $bundle = $bundle.Replace('__X98_RELEASE__',$releaseDisplay).Replace('__X98_OEM__',$release.DriverVersion)
 $generated = [ordered]@{
     'index.html' = $encode.GetBytes($index)
@@ -3670,6 +3876,22 @@ $rateEchoCandidate = $readRateCandidate.Clone()
 $rateEchoCandidate['js/index.b078bf5f.js'] = '3C8150C663082C758D211B49FCBBCEFFEF0467CC18C1B8408E8BEB70A011F966'
 $rateEchoCandidate['js/perfis-x98he.mjs'] = 'F77F54A83BEEF93C37934790AEA21E59F5BC20531D5BC62B54F81EF86A318544'
 $rateEchoCandidate['assets/perfis-x98he.css'] = '892019486DD4E3D4C21F33AA84AC2B5D9CEC4EDE05FB1C7B46F830E74BEF40A0'
+
+# A source checkout and the packaged installer can generate different line endings.
+# Only compare the current candidate this way. OEM and older releases retain exact hashes.
+function Test-X98CandidateText([string]$Path, [byte[]]$Expected) {
+    if (![IO.File]::Exists($Path) -or (Get-Item -LiteralPath $Path).Length -gt (2L * $Expected.Length)) {
+        return $false
+    }
+    $utf8 = New-Object Text.UTF8Encoding($false,$true)
+    try {
+        $actualText = $utf8.GetString([IO.File]::ReadAllBytes($Path)).Replace("`r`n","`n")
+        $expectedText = $utf8.GetString($Expected).Replace("`r`n","`n")
+        return [string]::Equals($actualText,$expectedText,[StringComparison]::Ordinal)
+    } catch [Text.DecoderFallbackException] {
+        return $false
+    }
+}
 $cleanMatch = $true
 $priorMatch = $true
 $previousCandidateMatch = $true
@@ -3688,7 +3910,8 @@ try {
         if ($actual -ne $receiptCandidate[$relative]) { $receiptCandidateMatch = $false }
         if ($actual -ne $readRateCandidate[$relative]) { $readRateCandidateMatch = $false }
         if ($actual -ne $rateEchoCandidate[$relative]) { $rateEchoCandidateMatch = $false }
-        if ($actual -ne $expected) { $currentMatch = $false }
+        if ($currentMatch -and $actual -ne $expected -and
+            !(Test-X98CandidateText $targets[$relative] $generated[$relative])) { $currentMatch = $false }
     }
 } finally { $sha.Dispose() }
 if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }

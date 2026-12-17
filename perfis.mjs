@@ -663,6 +663,7 @@ function paintPreview(board, label, paint) {
     x98MountStarBlack(board.firstElementChild);
 }
 
+let activitySurfaceCount=0;
 export function mountX98Activity(board) {
     paintPreview(board, "Prévia reativa das teclas do X98 HE", (_code,_hid,x)=>{
         const hue=Math.round(42+260*x/932);
@@ -670,10 +671,34 @@ export function mountX98Activity(board) {
     });
     board.classList.add("x98-activity-board");
     const keys=new Map(Array.from(board.querySelectorAll("[data-key]"),key=>[key.dataset.key,key]));
+    const geometry=new Map(previewGeometry.flat().map(([code,...bounds])=>[code,bounds]));
+    const ns="http://www.w3.org/2000/svg";
+    const surface=board.querySelector(".x98-star-black-surface");
+    if(surface)surface.id=`x98-activity-surface-${++activitySurfaceCount}`;
+    function mountKeycap(key,code){
+        if(!surface||key.querySelector(".x98-activity-keycap"))return;
+        const [x,y,width,height]=geometry.get(code);
+        const viewport=document.createElementNS(ns,"svg");
+        viewport.classList.add("x98-activity-keycap");
+        viewport.setAttribute("width",width);
+        viewport.setAttribute("height",height);
+        viewport.setAttribute("aria-hidden","true");
+        const shadow=document.createElementNS(ns,"rect");
+        shadow.setAttribute("width",width);
+        shadow.setAttribute("height",height);
+        shadow.setAttribute("fill","#111317");
+        const cap=document.createElementNS(ns,"use");
+        cap.setAttribute("href",`#${surface.id}`);
+        cap.setAttribute("x",-x);
+        cap.setAttribute("y",-y);
+        viewport.append(shadow,cap);
+        key.prepend(viewport);
+    }
     let previous=new Set();
     let lastUsage;
-    return ({pressed,reactive,usage,showHeat})=>{
-        const current=new Set(pressed);
+    return ({pressed,reactive,usage,showHeat,actuation})=>{
+        const registered=new Set(pressed);
+        const current=new Set([...registered,...(actuation?.keys()??[])]);
         board.dataset.reactive=String(reactive);
         board.dataset.usage=String(showHeat);
         if(showHeat&&usage!==lastUsage){
@@ -685,8 +710,21 @@ export function mountX98Activity(board) {
             }
             lastUsage=usage;
         }
-        for(const code of previous)if(!current.has(code))keys.get(code)?.removeAttribute("data-down");
-        for(const code of current)if(!previous.has(code))keys.get(code)?.setAttribute("data-down","");
+        for(const code of previous)if(!current.has(code)){
+            const key=keys.get(code);
+            key?.removeAttribute("data-down");
+            key?.removeAttribute("data-actuated");
+        }
+        for(const code of current){
+            const key=keys.get(code),motion=actuation?.get(code);
+            if(!key)continue;
+            if(motion){
+                mountKeycap(key,code);
+                key.style.setProperty("--x98-key-depth",`${motion.keycap}px`);
+            }else key.style.removeProperty("--x98-key-depth");
+            key.setAttribute("data-down","");
+            key.toggleAttribute("data-actuated",registered.has(code));
+        }
         previous=current;
     };
 }

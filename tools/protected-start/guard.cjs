@@ -26,13 +26,14 @@ function configureSession(session, allowsResource = url => url === notice) {
     session.webRequest.onBeforeRequest((details, reply) => reply({ cancel: !allowsResource(details.url) }));
 }
 
-async function openProtectedWindow({ BrowserWindow, session, show = false, url = notice, allowsResource }) {
+async function openProtectedWindow({ BrowserWindow, session, show = false, url = notice, allowsResource,
+    width = 660, height = 290, preload }) {
     configureSession(session, allowsResource);
     const window = new BrowserWindow({
-        width: 660, height: 290, show,
+        width, height, show,
         webPreferences: {
             session, sandbox: true, contextIsolation: true,
-            nodeIntegration: false, nodeIntegrationInSubFrames: false, webviewTag: false
+            nodeIntegration: false, nodeIntegrationInSubFrames: false, webviewTag: false, preload
         }
     });
     const contents = window.webContents;

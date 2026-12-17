@@ -33,7 +33,7 @@ try {
         if (!(Test-Path -LiteralPath (Join-Path $framework $reference))) { throw 'Instale o .NET Framework 4.8 para compilar.' }
     }
 
-    $payload = 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css'
+    $payload = 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css','Indicadores-Windows.cs'
     $versionFile = Join-Path $staging 'Version.cs'
     $manifest = Join-Path $staging 'Patch-SHA256.psd1'
     $utf8 = New-Object Text.UTF8Encoding($true)

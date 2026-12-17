@@ -1,6 +1,9 @@
 name: X98 HE checks
 on:
   pull_request:
+  push:
+    branches:
+      - x98/p1-homologacao
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +32,11 @@ jobs:
       - name: Verify the read-only HID plan with synthetic replies
         shell: pwsh
         run: ./tools/read-only/Capture.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'x98-read-only-fixture.json')
+      - name: Verify the synthetic travel session and cleanup
+        shell: pwsh
+        run: |
+          ./tools/read-only/Travel.ps1
+          ./tools/read-only/Stream-Travel.ps1
       - name: Compare two candidate builds
         shell: pwsh
         run: |
@@ -36,4 +44,6 @@ jobs:
           $b = Join-Path $env:RUNNER_TEMP 'x98-second.exe'
           ./setup/Build-Setup.ps1 -OutputPath $a
           ./setup/Build-Setup.ps1 -OutputPath $b
-          if ((Get-FileHash $a).Hash -ne (Get-FileHash $b).Hash) { throw 'Different candidate builds' }
+          $hash = (Get-FileHash $a).Hash
+          if ($hash -ne (Get-FileHash $b).Hash) { throw 'Different candidate builds' }
+          Write-Output "Candidate SHA-256 $hash"
