@@ -10,7 +10,7 @@ Import-Module -Name (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Utility/Mic
 Import-Module -Name (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Management/Microsoft.PowerShell.Management.psd1') -ErrorAction Stop
 $AppRoot = [IO.Path]::GetFullPath($AppRoot)
 $release = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Release.psd1')
-$releaseDisplay = "$($release.Version)-$($release.Channel)"
+$releaseDisplay = if ($release.Channel -eq 'stable') { $release.Version } else { "$($release.Version)-$($release.Channel)" }
 $encode = New-Object System.Text.UTF8Encoding($false)
 . (Join-Path $PSScriptRoot 'Driver-Transaction.ps1')
 $packageManifest = Join-Path $PSScriptRoot 'Patch-SHA256.psd1'
@@ -596,7 +596,7 @@ $views.account = Replace-Once $views.account $accStart ('isX98ProfileDevice()?e.
 # Keep the remote page controls visible while rows load, including empty pages.
 $bundle = Replace-Once $bundle 'getListData:{},totalPages:0,currentPage:1,pageSize:6' 'getListData:{},totalPages:0,currentPage:1,pageSize:6,x98PageStatus:"",x98PageRetry:0'
 $communityView = Replace-Once $communityView 'e.isWaitingShareImage&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"' 'e.isWaitingShareImage&&(!e.isWaitingServerResponse||e.current社区分享SubpageIndex===ge.动画分享)&&t.jsxs(m,{type:"上下",w:"full",h:"full",style:{position:"absolute"'
-$communityView = 'import{createX98ProfileFeed,displayX98CommunityPage,watchX98CommunityPage,isX98ProfileDevice,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton}from"./index.b078bf5f.js";' + $communityView
+$communityView = 'import{createX98ProfileFeed,displayX98CommunityPage,watchX98CommunityPage,isX98ProfileDevice,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,downloadX98CommunityFile}from"./index.b078bf5f.js";' + $communityView
 $communityView = Replace-Once $communityView 'Re=()=>{oe();const i=ie();Oe();const[f,k]=p.useState("hot"),R=' 'Re=({initialView}={})=>{oe();const i=ie();Oe();const[f,k]=p.useState(initialView??"hot"),entryFocus=p.useRef(null),[feedRevision,refreshFeed]=p.useReducer(count=>count+1,0),x98Feed=p.useMemo(()=>createX98ProfileFeed(),[f,e.getCurrentDevice()?.deviceType.id,e.currentUser?.name,e.currentUser?.email,feedRevision]);p.useEffect(()=>{if(initialView)entryFocus.current?.focus({preventScroll:true})},[initialView]);const R='
 $communityView = Replace-Once $communityView '[k,R]=p.useState("配置分享"),D=e.supportStaticLightEffects;p.useLayoutEffect(()=>{R(' '[k,R]=p.useState("配置分享"),[entry,setEntry]=p.useState(()=>readX98CommunityView()??(isX98ProfileDevice()?"new":undefined)),D=e.supportStaticLightEffects;p.useLayoutEffect(()=>{if(entry){clearX98CommunityView(entry);q.current社区分享SubpageIndex=ge.配置分享;return}R('
 $communityView = Replace-Once $communityView 'case"配置分享":return t.jsx(Re,{})' 'case"配置分享":return t.jsx(Re,{initialView:entry})'
@@ -608,12 +608,14 @@ $communityView = Replace-Once $communityView 'key:"download",title:i.下载||"�
 $communityView = Replace-Once $communityView 'return[...x,...f==="arts"?h:n]' 'if(isX98ProfileDevice())return x98PublicationColumns(x,f==="arts",h,n);return[...x,...f==="arts"?h:n]'
 $communityView = Replace-Once $communityView 'const z=async x=>{const h=ie(),n=x.image.bit_image.md5,' 'const z=async x=>{const h=ie();if(!e.currentUser){I.next({type:"error",message:h.请登陆后再尝试||"请登陆后再尝试"});return}const n=x.image.bit_image.md5,'
 $communityView = Replace-Once $communityView 'return e.supportDynamicLightEffects,ce(S).then(U=>{s&&(e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif)))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l]' 'return watchX98CommunityPage(e.state_communitySharingPage,ce(S),()=>s,U=>{e.state_communitySharingPage.sharedDataList=U.filter(c=>c.image.bit_image.screen_type.includes(X.keyboard_light_png)||c.image.bit_image.screen_type.includes(X.keyboard_light_gif))}),()=>{s=!1}},[S,T,e.getCurrentDevice()?.deviceType.id,A,z,l,e.state_communitySharingPage.x98PageRetry]'
-$communityView = Replace-Once $communityView 'return(async a=>{' 'if(isX98ProfileDevice()){const state=e.state_communitySharingPage;state.totalPages=Math.max(D,Math.ceil(x98Feed.items.length/P));state.sharedDataList=[];state.imageShareList=[];watchX98CommunityPage(state,displayX98CommunityPage(x98Feed,f,D,state,()=>x,n),()=>x,()=>{});return ()=>{x=!1}}return watchX98CommunityPage(e.state_communitySharingPage,(async a=>{'
+$communityView = Replace-Once $communityView 'return(async a=>{' 'if(isX98ProfileDevice()){const state=e.state_communitySharingPage;state.totalPages=Math.max(D,Math.ceil(x98Feed.items.length/P));state.sharedDataList=[];state.imageShareList=[];watchX98CommunityPage(state,displayX98CommunityPage(x98Feed,f,D,state,()=>x,images=>n(images,hash=>downloadX98CommunityFile(hash,()=>x).catch(()=>undefined))),()=>x,()=>{});return ()=>{x=!1}}return watchX98CommunityPage(e.state_communitySharingPage,(async a=>{'
 $communityView = Replace-Once $communityView ')(f).then(async a=>{x&&(e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h)))}),()=>{x=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>x,a=>{e.state_communitySharingPage.sharedDataList=a.filter(d=>d.image.bit_image.screen_type.includes(h))}),()=>{x=!1}},[f,D,x98Feed,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
 $communityView = Replace-Once $communityView 'await e.state_communitySharingPage.handleDeleteMyShareItem(a.image.bit_image.id)' 'await e.state_communitySharingPage.handleDeleteMyShareItem(a.image.bit_image.id);if(isX98ProfileDevice())refreshFeed()'
 $communityView = Replace-Once $communityView 'return(async h=>{const n=Z;if(!n)return[];if(h==="new")' 'return watchX98CommunityPage(e.state_communitySharingPage,(async h=>{const n=Z;if(!n)return[];if(h==="new")'
 $communityView = Replace-Once $communityView ')(f).then(async h=>{j&&(e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro)))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id]' ')(f),()=>j,h=>{e.state_communitySharingPage.sharedDataList=h.filter(n=>n.image.bit_image.screen_type.includes(X.macro))}),()=>{j=!1}},[f,D,e.getCurrentDevice()?.deviceType.id,e.state_communitySharingPage.x98PageRetry]'
 $communityView = Replace-Once $communityView 'const d=await ne.getAllShareImageList(),g=new Array' 'const d=(await ne.getAllShareImageList())??[],g=new Array'
+$communityView = Replace-Once $communityView 'n=async a=>{const d=(await ne.getAllShareImageList())??[],g=new Array' 'n=async (a,download=hash=>w.downloadImageBymd5(hash))=>{const d=(await ne.getAllShareImageList())??[],g=new Array'
+$communityView = Replace-Once $communityView 'const o=await w.downloadImageBymd5(L.bit_image.md5);if(!x)' 'const o=await download(L.bit_image.md5);if(!x)'
 $communityView = $communityView.Replace('e.state_communitySharingPage.sharedDataList=o}})]})}', 'e.state_communitySharingPage.sharedDataList=o;if(isX98ProfileDevice()&&f==="like")refreshFeed()}})]})}')
 $communityView = Replace-Once $communityView 'const n=await ne.getAllShareImageList();if(n===void 0||n.length===0)return[];const y=new Array' 'const n=(await ne.getAllShareImageList())??[];const y=new Array'
 $communityView = $communityView.Replace('if(_.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(_.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('if(g.errCode!==0)return[];e.state_communitySharingPage.imageShareList', 'if(g.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList').Replace('),y.errCode!==0)return[];if(!j)return[];e.state_communitySharingPage.imageShareList', '),!j)return[];if(y.errCode!==0)throw new Error("Community request failed");e.state_communitySharingPage.imageShareList')
@@ -3174,6 +3176,39 @@ function openX98LightingPage(){
 }
 let x98ProfileTarget,x98ProfileDownloads,x98LocalPageIndex,x98CommunityPageIndex,x98CommunityView,x98Incoming;
 const x98ProfileModels = new Map();
+const x98CommunityLimit = 8 * 1024 * 1024;
+async function downloadX98CommunityFile(hash,isCurrent=()=>true){
+    if(!/^[a-f0-9]{32}$/i.test(hash))throw new Error("Identificador de perfil inválido.");
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+        if(!isCurrent())throw new Error("Consulta cancelada.");
+        const response=await fetch(BP+"/"+hash,{signal:controller.signal});
+        if(!response.ok||!response.body)throw new Error("Não foi possível obter esse perfil. Atualize a lista e tente novamente.");
+        const tooLarge=()=>new Error("O perfil ultrapassa 8 MB.");
+        if(Number(response.headers.get("content-length"))>x98CommunityLimit)throw tooLarge();
+        const reader=response.body.getReader();
+        const chunks=[];
+        let size=0;
+        try{
+            while(true){
+                const {done,value}=await reader.read();
+                if(!isCurrent())throw new Error("Consulta cancelada.");
+                if(done)break;
+                size+=value.byteLength;
+                if(size>x98CommunityLimit)throw tooLarge();
+                chunks.push(value);
+            }
+        }finally{
+            reader.releaseLock();
+        }
+        if(!size)throw new Error("Não foi possível obter esse perfil. Atualize a lista e tente novamente.");
+        return {md5:hash,data:Buffer.concat(chunks,size)};
+    }finally{
+        clearTimeout(timeout);
+        controller.abort();
+    }
+}
 function x98ModelFromBytes(bytes){
     try {
         const profile=decodeProfileX98Record(bytes);
@@ -3228,7 +3263,7 @@ async function displayX98CommunityPage(feed,source,page,state,current,loadRows){
     const recent=new Map();
     let recentBytes=0;
     function retain(hash,bytes){
-        if(recentBytes+bytes.length<=8*1024*1024){
+        if(recentBytes+bytes.length<=x98CommunityLimit){
             recent.set(hash,bytes);
             recentBytes+=bytes.length;
         }
@@ -3238,7 +3273,7 @@ async function displayX98CommunityPage(feed,source,page,state,current,loadRows){
         const images=items.map(item=>item.image);
         const missing=images.filter(image=>!recent.has(image.bit_image.md5));
         const files=missing.length?await loadRows(missing):[];
-        const hydrated=new Map(files.map(row=>[row.image.bit_image.md5,row.data]));
+        const hydrated=new Map(files.filter(row=>row.data?.length>0&&row.data.length<=x98CommunityLimit).map(row=>[row.image.bit_image.md5,row.data]));
         const rows=images.map(image=>({image,data:recent.get(image.bit_image.md5)??hydrated.get(image.bit_image.md5)})).filter(row=>row.data);
         if(!current())return;
         if(!rows.length && images.length)throw new Error("Não foi possível carregar os arquivos dos perfis.");
@@ -3280,16 +3315,11 @@ async function listX98CommunityProfiles(source,page,isCurrent=()=>true,retain){
     async function verify(item){
         let id=x98ProfileModels.get(item.hash);
         if(id===undefined){
-            let timer;
             try{
-                const file=await Promise.race([At.downloadImageBymd5(item.hash),
-                    new Promise(resolve=>{timer=setTimeout(()=>resolve(null),10000)})]);
-                if(!isCurrent())return false;
-                if(!file?.data?.length){failures++;return false;}
+                const file=await downloadX98CommunityFile(item.hash,isCurrent);
                 id=rememberX98Model(item.hash,file.data);
                 if(id===modelId && retain)retain(item.hash,file.data);
             }catch{failures++;return false;}
-            finally{clearTimeout(timer);}
         }
         return id===modelId;
     }
@@ -3304,9 +3334,7 @@ async function listX98CommunityProfiles(source,page,isCurrent=()=>true,retain){
 }
 async function readX98CommunityProfile(hash){
     if(!v.currentUser||!/^[a-f0-9]{32}$/i.test(hash))throw new Error("Confira sua conta e selecione o perfil novamente.");
-    const result=await At.downloadImageBymd5(hash);
-    if(!result?.data?.length)throw new Error("Não foi possível obter esse perfil. Atualize a lista e tente novamente.");
-    if(result.data.length>8*1024*1024)throw new Error("O perfil ultrapassa 8 MB.");
+    const result=await downloadX98CommunityFile(hash);
     try{return decodeProfileX98Record(result.data);}
     catch{throw new Error("Não foi possível ler o perfil da Comunidade.");}
 }
@@ -3721,7 +3749,7 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,readX98ConfiguredRate,readX98UsbIntervals,formatX98UsbIntervals,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker};
+export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,downloadX98CommunityFile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,readX98ConfiguredRate,readX98UsbIntervals,formatX98UsbIntervals,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker};
 export{x98MountStarBlack,x98NavigateKeys,
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization
@@ -3877,8 +3905,25 @@ $rateEchoCandidate['js/index.b078bf5f.js'] = '3C8150C663082C758D211B49FCBBCEFFEF
 $rateEchoCandidate['js/perfis-x98he.mjs'] = 'F77F54A83BEEF93C37934790AEA21E59F5BC20531D5BC62B54F81EF86A318544'
 $rateEchoCandidate['assets/perfis-x98he.css'] = '892019486DD4E3D4C21F33AA84AC2B5D9CEC4EDE05FB1C7B46F830E74BEF40A0'
 
+$p1Candidate = @{
+    'assets/perfis-x98he.css' = '3BC72C0E4AFB2FC4D26788B9772F022A79C8A0749B0EF8AC36806803D2783B5C'
+    'index.html' = '471783936C6C5A28E351368EE30CB9105BC7B7D8D16518D512F89CFC6DFC3A39'
+    'js/3ce44458.js' = 'D1593722259E05FD0775CFA3AEB3FE9E0BB274602CD21171B01B7DB3763A0558'
+    'js/4bd6fab6.js' = 'EA25D92C95B0B598ED9BBDB4EA107A4CD063E4253B10BA92705CA4EB7D134059'
+    'js/5d887ed4.js' = '7399A15BBAD539A86D1DAB5CE8E6A1E79B8D6547DADA9107BC3CD96E4C83A324'
+    'js/671fea15.js' = '0882AF892254694A38E849C7A035601611BADA229990F31C8705E134104D0F49'
+    'js/67e4ec02.js' = 'BD86F8F8A09B1DF830C826183DC0F3EA443D6BB05CB3B57A257D21DC353AC612'
+    'js/68996278.js' = '551A2022FD927E501EB5B49ED6B24441485A0DE79A1782124C219DE2B4D67639'
+    'js/9a7b8830.js' = '0F18FA1A9B97C08397B832F28FBAE01995FAC360A97185C7B2FB06AED9311A54'
+    'js/d55224a4.js' = 'A8BF73827AFC9FFF5675A07219DAB67101E6AC5DBD6A593A2FB0B43DFFA011D7'
+    'js/dbafaf46.js' = '8779C6884D70D8C53D10F2BC3FC41ED8246C8EA7965D43917E28EA1FA5FE46CF'
+    'js/e46f8f92.js' = 'E7483494667F9C9415A26C51D1BA2986A42ECA56F4DF06DC2BBD8B13E39F2766'
+    'js/index.b078bf5f.js' = 'C2FAD03B85594B089DEA6A2A9A611CFE308BCE512FCF953A4F686859B67D0CFE'
+    'js/perfis-x98he.mjs' = 'FC33EE5402D0B54381498E78D5C60B1C3B2AE190652AB4636BEBC9DC4B3EBB73'
+}
+
 # A source checkout and the packaged installer can generate different line endings.
-# Only compare the current candidate this way. OEM and older releases retain exact hashes.
+# Compare the P1 candidate and the current build by canonical text. OEM and older releases retain exact hashes.
 function Test-X98CandidateText([string]$Path, [byte[]]$Expected) {
     if (![IO.File]::Exists($Path) -or (Get-Item -LiteralPath $Path).Length -gt (2L * $Expected.Length)) {
         return $false
@@ -3892,12 +3937,27 @@ function Test-X98CandidateText([string]$Path, [byte[]]$Expected) {
         return $false
     }
 }
+function Test-X98PriorCandidateText([string]$Path, [string]$ExpectedHash, [long]$MaxLength) {
+    if (![IO.File]::Exists($Path) -or (Get-Item -LiteralPath $Path).Length -gt $MaxLength) { return $false }
+    $utf8 = New-Object Text.UTF8Encoding($false,$true)
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        $text = $utf8.GetString([IO.File]::ReadAllBytes($Path)).Replace("`r`n","`n")
+        $actual = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($text))).Replace('-','')
+        return $actual -ceq $ExpectedHash
+    } catch [Text.DecoderFallbackException] {
+        return $false
+    } finally {
+        $hash.Dispose()
+    }
+}
 $cleanMatch = $true
 $priorMatch = $true
 $previousCandidateMatch = $true
 $receiptCandidateMatch = $true
 $readRateCandidateMatch = $true
 $rateEchoCandidateMatch = $true
+$p1CandidateMatch = $true
 $currentMatch = $true
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -3910,11 +3970,14 @@ try {
         if ($actual -ne $receiptCandidate[$relative]) { $receiptCandidateMatch = $false }
         if ($actual -ne $readRateCandidate[$relative]) { $readRateCandidateMatch = $false }
         if ($actual -ne $rateEchoCandidate[$relative]) { $rateEchoCandidateMatch = $false }
+        if ($p1CandidateMatch -and !(Test-X98PriorCandidateText $targets[$relative] $p1Candidate[$relative] (2L * $generated[$relative].Length))) {
+            $p1CandidateMatch = $false
+        }
         if ($currentMatch -and $actual -ne $expected -and
             !(Test-X98CandidateText $targets[$relative] $generated[$relative])) { $currentMatch = $false }
     }
 } finally { $sha.Dispose() }
-if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
+if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$p1CandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
 if ($Remover -and $cleanMatch) {
     Write-Output 'A interface original já está presente.'
     return

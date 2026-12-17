@@ -5,10 +5,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $source = Split-Path $PSScriptRoot -Parent
 $release = Import-PowerShellDataFile -LiteralPath (Join-Path $source 'Release.psd1')
-if ($release.Version -notmatch '^\d+\.\d+\.\d+$' -or $release.Channel -notmatch '^rc\.\d+$') {
-    throw 'Versão candidata inválida em Release.psd1.'
+if ($release.Version -notmatch '^\d+\.\d+\.\d+$' -or $release.Channel -notmatch '^(stable|rc\.\d+)$') {
+    throw 'Versão ou canal inválido em Release.psd1.'
 }
-$label = "$($release.Version)-$($release.Channel)"
+$label = if ($release.Channel -eq 'stable') { $release.Version } else { "$($release.Version)-$($release.Channel)" }
 if (!$OutputPath) { $OutputPath = Join-Path $source "dist/X98-HE-Setup-$label.exe" }
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($output))

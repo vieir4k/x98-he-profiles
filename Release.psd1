@@ -1,6 +1,6 @@
 @{
     Version = '1.3.0'
-    Channel = 'rc.2'
+    Channel = 'stable'
     DriverVersion = '3.1.12'
     DeviceId = 2964
     CompilerVersion = '4.8.0'
