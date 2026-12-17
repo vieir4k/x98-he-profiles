@@ -15,8 +15,14 @@ if (!copyRoot.endsWith(snapshot.source)) throw new Error("A origem do snapshot d
 const js = join(copyRoot, "resources", "app", "dist", "js");
 const file = join(js, "index.b078bf5f.js");
 const original = readFileSync(file);
-const expectedHash = "e5b832b3be4781d722a609eb606dc1ca1f381cde9339592ec8580d891a785131";
-if (createHash("sha256").update(original).digest("hex") !== expectedHash) {
+const expectedHashes = new Set([
+    "e5b832b3be4781d722a609eb606dc1ca1f381cde9339592ec8580d891a785131",
+    "bb745da7e8921fda8fe35c4cc15ac2e0d663865089e15631fad0287cf827ad32",
+    "38effd79445815f0404efeb43d116b9d9d0291b5150965391e6d83ed254c759f",
+    "3c8150c663082c758d211b49fcbbceffef0467cc18c1b8408e8beb70a011f966",
+    "af19b11179bf55e4af150b1577ae779b1c17be4ac30ef48ca727d76363f695d9"
+]);
+if (!expectedHashes.has(createHash("sha256").update(original).digest("hex"))) {
     throw new Error("O bundle da cópia não corresponde à candidata homologada.");
 }
 const replaceOnce = (source, before, after) => {

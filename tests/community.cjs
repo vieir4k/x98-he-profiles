@@ -40,6 +40,9 @@ async function test() {
         name:"Work", deviceType:{id:2964}, value:[{original:4,type:"ConfigNormal",value:6}],
         lighting:{type:"LightOff",bright:2,speed:0,option:0,dazzle:false,rgb:0}
     };
+    const initialKeys=[{original:4,type:"ConfigNormal",value:4}];
+    let hardware={value:initialKeys,configValuesForAllSonProfiles:[initialKeys,[],[],[]],
+        magnetismModes:[{original:4,index:0,travel:2}]};
     const row = data => ({image:{bit_image:{screen_type:"config:AttackShark",title:"Work"}},
         data:deflateRawSync(Buffer.from(JSON.stringify(data)))});
     let accept = false, switchSlot = false, prompt;
@@ -56,9 +59,15 @@ async function test() {
         "requestX98Snapshot","requestX98Lighting","requestX98Restore",code)(
         app,new EventTarget(),localStorage,{DBPATH:{}},{getAllItems:async()=>[]},ui,
         async (...args)=>{prompt=args;if(switchSlot)device.KB改键设置.当前按键层=1;return accept;},
-        ()=>{},async ()=>({value:[{original:4,type:"ConfigNormal",value:4}]}),
+        ()=>{},async ()=>structuredClone(hardware),
         async (_,i,rgb)=>{if(rgb)writes.push(["rgb",i]);return config.lighting;},
-        async (_,i,profile)=>writes.push([profile.name,i])
+        async (_,i,profile,progress,expect)=>{
+            const layers=[profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)];
+            await expect({layers});
+            writes.push([profile.name,i]);
+            hardware={...hardware,value:layers[0],
+                configValuesForAllSonProfiles:hardware.configValuesForAllSonProfiles.map((layer,index)=>layers[index]??layer)};
+        }
     );
     await api.init();
     assert.equal(state.size,0);

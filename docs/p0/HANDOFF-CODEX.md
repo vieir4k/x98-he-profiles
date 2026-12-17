@@ -105,3 +105,10 @@ A atualização de leitura sem reabrir pediu uma nova captura delimitada. Com as
 | 7. Evidência de transporte | O novo registro desktop identifica o transporte por captura e registra os perfis recebidos e as recusas. A atividade do auxiliar, a proteção das interfaces e a continuidade do processo são conferidas externamente. Os campos históricos do ensaio de inicialização estática ainda têm o escopo daquele cenário. |
 | 8. Limite do download da Comunidade | Verificar a rota e a biblioteca reais na etapa de Comunidade. A revisão de limite de download e descompressão segue aberta. |
 | 9. Changelog e nome dos artefatos | Reconciliar na preparação da distribuição, com a candidata ainda em homologação. |
+
+## Continuação na instalação habitual
+
+- O instalador corrigido foi executado na instalação habitual. O código de saída foi zero e os 14 arquivos já correspondiam ao payload da candidata. O snapshot local de segurança foi conferido por arquivo e os 247 arquivos dos dados do app e do banco auxiliar conservaram seus hashes.
+- A interrupção de um processo Electron durante a restauração foi reproduzida e recuperada em perfil descartável. Também passaram cancelamento, reaplicação sem duplicações e tratamento de quota simulada. O cenário de registro corrompido permanece aberto.
+- Recentes e Populares exibiram sete registros compatíveis em cada consulta pública real. Favoritos, Minhas publicações e o cancelamento da revisão passaram com uma conta simulada. A validação com a conta real permanece aberta.
+- O comprovante parcial sobreviveu ao reinício e bloqueou Salvar no teclado antes do transporte. Uma desconexão injetada preservou o estado. O ensaio confirmou que o conteúdo esperado ainda não é comparado ao liberar o bloqueio. O desktop normal e o auxiliar ficaram fechados após a rodada. Não houve novas consultas HID ou gravações físicas.

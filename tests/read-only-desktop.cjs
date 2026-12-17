@@ -40,6 +40,19 @@ const { spawnSync } = require("node:child_process");
         if (command === 143) continue;
         assert((await send(command)).response.err, "unknown opcode was permitted");
     }
+    const editorWrites = new Map([
+        ["factory reset",1],["polling rate",3],["slot selection",4],["debounce",6],["lighting",7],
+        ["keyboard options",9],["key mapping",10],["macro assignment",11],["per-key RGB",12],
+        ["Fn mapping",16],["sleep timer",17],["calibration",28],["magnetic settings",101]
+    ]);
+    for (const [editor,command] of editorWrites) {
+        for (const length of [8,64]) {
+            const msg = new Uint8Array(length);
+            msg.set([command,1,2,3]);
+            assert((await client.sendMsg({devicePath,msg})).response.err,editor+" write passed the read-only bridge");
+            assert((await read()).response.err,editor+" write created a pending reply");
+        }
+    }
     assert((await client.sendRawFeature({ devicePath })).response.err);
     assert((await client.setLightType({ devicePath })).response.err);
     assert((await client.upgradeOTAGATT({ devicePath })).response.err);

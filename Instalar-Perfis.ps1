@@ -407,6 +407,8 @@ $bundle = Replace-Once $bundle 'ze=(e=!1)=>{const[,t]=h.useState(0),i=h.useRef()
 $bundle = Replace-Once $bundle 'h.useEffect(()=>{let U=null;const Z=()=>{v.isMouseMoving||(v.isMouseMoving=!0),v.mouseIdleDuration=0,U&&(clearInterval(U),U=null),v.isMouseMoving=!1,U=setInterval(()=>{v.mouseIdleDuration+=1},1e3)};return document.addEventListener("mousemove",Z),()=>{document.removeEventListener("mousemove",Z),U&&clearInterval(U)}},[])' 'h.useEffect(()=>trackX98PointerActivity(v),[])'
 $bundle = Replace-Once $bundle 'Cx=e=>{const[t,i]=h.useState(e!==Fm.Calibration?()=>We.createElement(Dc):null);return h.useEffect(()=>{FQ(e).then(i)},[]),t}' 'Cx=e=>{const[t,i]=h.useState(e!==Fm.Calibration?()=>We.createElement(Dc):null);return h.useEffect(()=>{let active=true;FQ(e).then(page=>{if(active)i(page)});return()=>{active=false}},[e]),t}'
 $bundle = Replace-Once $bundle 'await this.___checkFn层索引变化(),this.dj.按键修改动作===void 0' 'await this.___checkFn层索引变化(),await processX98FnPreset(this),await processX98Snapshot(this),await processX98Restore(this),this.dj.按键修改动作===void 0'
+$bundle = Replace-Once $bundle 'const i=await this.dev.getReportRate();i!==void 0&&(this.dj.其他设置.reportRate=le(i),this.prevReportRate=le(i));const r=await this.dev.getAutoOsen()' 'if(isX98RateDevice(this.dj)){setX98ReportedRate(this,undefined);setX98ReportedRate(this,await readX98ReportRate(this.dev))}else{const i=await this.dev.getReportRate();i!==void 0&&(this.dj.其他设置.reportRate=le(i),this.prevReportRate=le(i))}const r=await this.dev.getAutoOsen()'
+$bundle = Replace-Once $bundle 'this.___checkChanges(this.prevReportRate,this.dj.其他设置.reportRate,async()=>{await this.dev.setReportRate(this.dj.其他设置.reportRate)&&(this.prevReportRate=le(this.dj.其他设置.reportRate))})' 'isX98RateDevice(this.dj)?await applyX98RequestedRate(this):this.___checkChanges(this.prevReportRate,this.dj.其他设置.reportRate,async()=>{await this.dev.setReportRate(this.dj.其他设置.reportRate)&&(this.prevReportRate=le(this.dj.其他设置.reportRate))})'
 $bundle = Replace-Once $bundle 'await this.dev.reset(!ay);const n=' 'await trackX98Reset(this,!ay);const n='
 $bundle = Replace-Once $bundle 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()' 'await Me.startLight(this.dj.light.lightType,0,this.dj.deviceType),this.dj.读取设备状态事件="none_调用结束",this.dj.恢复默认状态事件==="ing_调用中"&&Number(this.dj.deviceType.id)===2964&&window.dispatchEvent(new CustomEvent("attackshark-x98he-reset",{detail:this.dj})),this.dj.恢复默认状态事件="none_调用结束"}}resetPrevState()'
 $bundle = Replace-Once $bundle 'o.current&&(e?a(60):s?a(1):v.isMouseMoving?a(60):v.mouseIdleDuration>3?a(1):a(60))' 'o.current&&(e?a(60):s?a(1):v.mouseIdleDuration>3&&!v.isMouseMoving?a(1):a(30))'
@@ -622,7 +624,7 @@ $bundle = $bundle.Replace('text:e.全程连续快速触发RT||','text:x98Short("
 $bundle = Replace-Once $bundle 'd.jsx(it,{disabled:b.当前选中按键_多键.length===0||v.当前选中按键_单键===void 0||v.getIsTravelAndDeadZoneDisabled(),text:e.死区设定||"死区设定",onClick:()=>{i(!0)}})' 'd.jsx(X98TravelAction,{disabled:b.当前选中按键_多键.length===0||v.当前选中按键_单键===void 0||v.getIsTravelAndDeadZoneDisabled(),text:x98Short("Zona morta")||e.死区设定||"死区设定",onClick:()=>{i(!0)}})'
 $bundle = $bundle.Replace('d.jsx(it,{disabled:v.state_行程设置.autoSaveMode||v.当前选中按键_多键.length===0,text:e.确认||"确认",','d.jsx(X98TravelAction,{disabled:v.state_行程设置.autoSaveMode||v.当前选中按键_多键.length===0,text:x98Short("Confirmar")||e.确认||"确认",')
 $bundle = Replace-Once $bundle 'd.jsx(it,{disabled:!1,text:e.RTStab||"RTStab",onClick:()=>{b.isShowRTStabSettingsDialogWindow=!0}})' 'd.jsxs(d.Fragment,{children:[d.jsx(X98TravelAction,{disabled:!1,text:x98Short("RT Stab")||e.RTStab||"RTStab",onClick:()=>{b.isShowRTStabSettingsDialogWindow=!0}}),isX98ProfileDevice()&&d.jsx(ProfileX98QuickTest,{})]})'
-$bundle = Replace-Once $bundle 'text:e.键盘回报率||"键盘回报率"}),d.jsx(R,{type:"左右",w:"full",h:"48px",style:{gap:"16px",minWidth:"120px"},children:d.jsx("select",{value:b.getCurrentDevice()?.其他设置.reportRate,onChange:w=>{const x=b.getCurrentDevice();x&&(x.其他设置.reportRate=Number(w.target.value))},style:{width:"240px",height:"48px",backgroundColor:"#F8F8F8",borderRadius:"8px",border:"1px solid transparent",minWidth:"120px",maxWidth:"100%",transition:"all 0.2s ease",textAlign:"center"},children:v.reportRateOptionList.map(w=>d.jsxs("option",{value:w,children:[w," Hz"]},w))})' 'text:x98Short("Taxa de atualização (polling rate)")||e.键盘回报率||"键盘回报率"}),d.jsx(R,{className:"x98-rate",type:"左右",w:"full",children:d.jsx(X98Picker,{kind:"rate",title:x98Short("Taxa de atualização")||e.键盘回报率,current:Number(b.getCurrentDevice()?.其他设置.reportRate),items:v.reportRateOptionList.map(w=>({value:Number(w),name:w+" Hz"})),onSelect:w=>{const x=b.getCurrentDevice();if(x)x.其他设置.reportRate=Number(w)}})'
+$bundle = Replace-Once $bundle 'text:e.键盘回报率||"键盘回报率"}),d.jsx(R,{type:"左右",w:"full",h:"48px",style:{gap:"16px",minWidth:"120px"},children:d.jsx("select",{value:b.getCurrentDevice()?.其他设置.reportRate,onChange:w=>{const x=b.getCurrentDevice();x&&(x.其他设置.reportRate=Number(w.target.value))},style:{width:"240px",height:"48px",backgroundColor:"#F8F8F8",borderRadius:"8px",border:"1px solid transparent",minWidth:"120px",maxWidth:"100%",transition:"all 0.2s ease",textAlign:"center"},children:v.reportRateOptionList.map(w=>d.jsxs("option",{value:w,children:[w," Hz"]},w))})' 'text:isX98RateDevice(r)?(x98Short("Taxa configurada")||"Configured rate"):e.键盘回报率||"键盘回报率"}),d.jsx(X98RateSetting,{device:r,current:isX98RateDevice(r)?readX98ConfiguredRate(r):Number(r.其他设置?.reportRate),title:isX98RateDevice(r)?(x98Short("Taxa configurada")||"Configured rate"):e.键盘回报率,options:v.reportRateOptionList'
 # Mark only the vendor help anchors, with keyboard access for the question mark.
 $bundle = Replace-Once $bundle 'Vn=We.memo(({text:e,position:t="top",width:i=200,visible:r,triggerRef:n,onClickOutside:a})=>{' 'Vn=We.memo(({text:e,position:t="top",width:i=200,visible:r,triggerRef:n,onClickOutside:a})=>{x98UseHelp(n,r);'
 # Tooltips
@@ -1209,7 +1211,30 @@ function mountX98Picker(host){
         dispose:()=>queueMicrotask(()=>root.unmount())
     };
 }
-function X98Picker({items,current,title,caption,disabled,onSelect,manage,kind}){
+function X98RateSetting({device,title,current,options}){
+    const wired=isX98RateDevice(device),online=device?.isOnline;
+    const pt=v.languageCode==="pt";
+    const [usb,setUsb]=h.useState(null);
+    h.useEffect(()=>{
+        if(!wired||!online)return;
+        let active=true;
+        setUsb(null);
+        readX98UsbIntervals(device).then(intervals=>{if(active)setUsb({device,intervals})});
+        return()=>{active=false};
+    },[device,wired,online]);
+    const picker=d.jsx(R,{className:"x98-rate",type:"左右",w:"full",children:d.jsx(X98Picker,{
+        kind:"rate",title,current,
+        placeholder:wired?(pt?"Não confirmada":"Unconfirmed"):undefined,disabled:wired&&!online,
+        items:options.map(value=>({value:Number(value),name:value+" Hz"})),
+        onSelect:value=>{if(wired)requestX98RateChange(device,value);else if(device)device.其他设置.reportRate=value}
+    })});
+    if(!wired)return picker;
+    return d.jsxs(h.Fragment,{children:[picker,d.jsxs("small",{className:"x98-usb-interval",children:[
+        pt?"Intervalo USB":"USB interval"," · ",
+        !online?formatX98UsbIntervals([],pt):usb?.device===device?formatX98UsbIntervals(usb.intervals,pt):(pt?"Lendo o hub…":"Reading the hub…")
+    ]})]});
+}
+function X98Picker({items,current,title,caption,disabled,onSelect,manage,kind,placeholder}){
     const trigger=h.useRef(null),list=h.useRef(null),id=h.useId(),[open,setOpen]=h.useState(false);
     const selected=items.find(i=>i.value===current);
     const close=(focus=false)=>{setOpen(false);if(focus)trigger.current?.focus({preventScroll:true})};
@@ -1242,10 +1267,10 @@ function X98Picker({items,current,title,caption,disabled,onSelect,manage,kind}){
     };
     return d.jsxs(h.Fragment,{children:[
         d.jsxs("button",{ref:trigger,type:"button",className:kind==="profile"?"x98-current":kind==="language"?"x98-language":"x98-effect-trigger","data-slot":"select-trigger",
-            disabled,"aria-haspopup":"menu","aria-label":title+" · "+(selected?.name||""),"aria-expanded":open,"aria-controls":open?id:undefined,
+            disabled,"aria-haspopup":"menu","aria-label":title+" · "+(selected?.name||placeholder||""),"aria-expanded":open,"aria-controls":open?id:undefined,
             onClick:()=>setOpen(!open),onKeyDown:e=>{if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();setOpen(true)}},
             children:[kind==="language"&&d.jsx(X98Glyph,{size:17,path:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3C6 8 6 16 12 21 18 16 18 8 12 3Z"}),kind==="profile"&&d.jsx(X98Glyph,{path:x98LayersPath}),caption&&d.jsx("span",{children:caption}),
-                d.jsx("strong",{children:kind==="language"&&current==="pt"?"Português":selected?.name||title}),d.jsx(X98Glyph,{size:16,path:"m6 9 6 6 6-6"})]}),
+                d.jsx("strong",{children:kind==="language"&&current==="pt"?"Português":selected?.name||placeholder||title}),d.jsx(X98Glyph,{size:16,path:"m6 9 6 6 6-6"})]}),
         open&&H_.createPortal(d.jsxs("div",{className:"x98-pop x98-"+kind+"-pop",ref:list,id,role:"menu","aria-label":title,onKeyDown:navigate,children:[
             ...items.map(item=>d.jsxs("button",{type:"button",role:"menuitemradio","aria-checked":item.value===current,"data-label":item.name,
                 tabIndex:-1,onClick:()=>{close(true);if(item.value!==current)onSelect(item.value)},children:[
@@ -1377,6 +1402,87 @@ function compactX98EmptyLabel(labels){
 const x98LightingRequests=new WeakMap();
 const x98RestoreRequests=new WeakMap();
 const x98SnapshotRequests=new WeakMap();
+const x98ReportedRates=new WeakMap();
+const x98RequestedRates=new WeakMap();
+const x98RateCodes=[8000,4000,2000,1000,500,250,125];
+const x98UsbIntervalReads=new WeakMap();
+async function readX98UsbIntervals(device){
+    if(!isX98RateDevice(device)||!device.isOnline)return [];
+    const previous=x98UsbIntervalReads.get(device);
+    if(previous)return previous;
+    let pending;
+    try{
+        const process=window.require("process");
+        if(process.platform!=="win32"||!process.env.SystemRoot)return [];
+        const exe=window.require("path").join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
+        const command="__X98_USB_INTERVAL_PROBE__";
+        pending=new Promise(resolve=>{
+            window.require("child_process").execFile(exe,["-NoProfile","-NonInteractive","-EncodedCommand",command],
+                {windowsHide:true,timeout:6500,maxBuffer:4096},(error,stdout)=>{
+                    if(error||!device.isOnline)return resolve([]);
+                    try{
+                        const data=JSON.parse(stdout);
+                        if(Array.isArray(data)&&data.length<=30&&data.every(n=>Number.isInteger(n)&&n>=1&&n<=16)){
+                            return resolve([...new Set(data)].sort((a,b)=>a-b).map(n=>125*2**(n-1)));
+                        }
+                    }catch{}
+                    resolve([]);
+                });
+        }).catch(()=>[]);
+        x98UsbIntervalReads.set(device,pending);
+        return await pending;
+    }catch{return []}
+    finally{if(pending)x98UsbIntervalReads.delete(device)}
+}
+function formatX98UsbIntervals(intervals,pt){
+    const number=new Intl.NumberFormat(pt?"pt-BR":"en-US",{maximumFractionDigits:2});
+    return intervals.map(us=>number.format(us)+" µs ("+number.format(1000000/us)+
+        (pt?" intervalos/s)":" intervals/s)")).join(" / ")||(pt?"Indisponível":"Unavailable");
+}
+function isX98RateDevice(device){
+    return Number(device?.deviceType?.id)===2964&&device.deviceType.connect==="usb";
+}
+async function readX98ReportRate(dev){
+    const command=0x83;
+    if(dev.FEA_CMD_GET_REPORT!==command)return;
+    try{
+        const packet=new Uint8Array(8);
+        packet[0]=command;
+        const reply=await dev.commonMsg(packet,xs.Bit7);
+        if(reply?.length!==64||reply[0]!==command)return;
+        // Rate code 0 also appears in the echoed request. Until a distinct
+        // affirmative reply for 8,000 Hz is known, keep it unconfirmed.
+        if(reply[2]===0)return;
+        return x98RateCodes[reply[2]];
+    }catch{/* Reading the rate is optional for this firmware. */}
+}
+function setX98ReportedRate(driver,rate){
+    x98ReportedRates.set(driver.dj,rate);
+    driver.prevReportRate=rate;
+    driver.dj.其他设置.reportRate=rate;
+}
+function readX98ConfiguredRate(device){
+    const rate=device?.其他设置?.reportRate;
+    return device?.isOnline&&x98ReportedRates.get(device)===rate?rate:undefined;
+}
+function requestX98RateChange(device,rate){
+    if(!isX98RateDevice(device)||!device.isOnline||rate===readX98ConfiguredRate(device)||
+        !x98RateCodes.includes(rate))return;
+    x98RequestedRates.set(device,rate);
+}
+async function applyX98RequestedRate(driver){
+    const device=driver.dj,rate=x98RequestedRates.get(device);
+    if(rate===undefined)return;
+    x98RequestedRates.delete(device);
+    if(!device.isOnline||v.getCurrentDevice()!==device||rate===readX98ConfiguredRate(device))return;
+    let confirmed;
+    try{
+        if(await driver.dev.setReportRate(rate))confirmed=await readX98ReportRate(driver.dev);
+    }catch{/* Leave the rate unconfirmed after a failed or interrupted request. */}
+    setX98ReportedRate(driver,confirmed);
+    if(confirmed!==rate)xe.error(v.languageCode==="pt"?
+        "O teclado não confirmou a taxa solicitada.":"The keyboard did not confirm the requested rate.",v.toastOptions);
+}
 function x98KeyLabel(identity){
     if(typeof identity!=="number")return String(identity);
     if(identity>=4&&identity<=29)return String.fromCharCode(65+identity-4);
@@ -1462,10 +1568,10 @@ async function processX98Snapshot(driver){
             }
             return x98PhysicalModes(dev,modes);
         });
-        const rate=await dev.getReportRate?.();
-        const reportRate=Number.isInteger(rate)&&rate>0&&rate<=8000?rate:undefined;
+        const reportRate=await readX98ReportRate(dev);
         if(await dev.getCurrentProfile()!==index)throw new Error("O slot mudou durante a leitura.");
         assertX98SnapshotSlot(device,request);
+        setX98ReportedRate(driver,reportRate);
         request.resolve({value:layers[0],configValuesForAllSonProfiles:layers,magnetismModes:magnetic,reportRate});
     }catch(error){
         request.reject(error);
@@ -1485,12 +1591,12 @@ async function observeX98Step(request,phase,action){
         throw error;
     }
 }
-function requestX98Restore(device,index,profile,progress){
+function requestX98Restore(device,index,profile,progress,expect){
     if(Number(device?.deviceType?.id)!==2964||!Number.isInteger(index)||index<0||index>=4)return Promise.reject(new Error("Selecione um slot do X98 HE."));
     if(device.deviceType.connect!=="usb"||!device.isOnline)return Promise.reject(new Error("Conecte o X98 HE por USB para restaurar."));
     if(x98RestoreRequests.has(device)||x98SnapshotRequests.has(device)||x98LightingRequests.has(device))return Promise.reject(new Error("Aguarde a operação USB em andamento."));
     return new Promise((resolve,reject)=>{
-        const request={index,profile,resolve,reject,progress,started:false,expired:false,mayHaveWritten:false};
+        const request={index,profile,resolve,reject,progress,expect,started:false,expired:false,mayHaveWritten:false};
         request.timeout=setTimeout(()=>{
             request.expired=true;
             if(!request.started)x98RestoreRequests.delete(device);
@@ -1567,6 +1673,44 @@ function verifyX98Magnetic(dev,expected,readback){
         }
     }
 }
+async function x98RestoreExpectation(dev,layers,modes){
+    const expectedLayers=[];
+    for(const {configs} of layers){
+        const matrix=await dev._configsToMatrix?.(configs);
+        if(!matrix?.length){
+            expectedLayers.push(configs);
+            continue;
+        }
+        const macros=new Map(configs.filter(key=>key.type==="ConfigMacro").map(key=>[key.macroIndex,key]));
+        expectedLayers.push(Zi.matrixToConfigs(dev.defaultMatrix,matrix).map(key=>{
+            if(key.type!=="ConfigMacro")return key;
+            const macro=macros.get(key.macroIndex);
+            if(!macro)throw new Error("O plano da gravação não identificou uma macro.");
+            return {...key,macro:macro.macro.filter(event=>event.type!=="delay" || event.value!==0),
+                repeatCount:macro.repeatCount&0xffff};
+        }));
+    }
+    if(!modes)return {layers:expectedLayers};
+    const scale=dev.get磁轴行程步进倍数?.();
+    const travel=value=>scale>0?Math.trunc((value??0)*scale)/scale:value??0;
+    const fireActive=modes.some(key=>key.fire);
+    const magnetismModes=modes.filter(key=>key.original!==0).map(key=>{
+        const {original,index,option}=key;
+        const mode={original,index,mode:"normal",option,fire:!!key.fire,
+            firePressTravel:fireActive?travel(key.firePressTravel):0,
+            fireLiftTravel:fireActive?travel(key.fireLiftTravel):0,
+            轴体:dev.支持更换轴体?key.轴体:undefined};
+        if(option==="normal"||option==="snap"){
+            Object.assign(mode,{travel:travel(key.travel),liftTravel:travel(key.liftTravel),deadZoneTravel:travel(key.deadZoneTravel),
+                topDeadZoneTravel:dev.get支持顶部死区?.()?travel(key.topDeadZoneTravel):undefined});
+        }
+        if(option==="snap")Object.assign(mode,{bindKeyOriginal:key.bindKeyOriginal,bindKeyIndex:key.bindKeyIndex??0});
+        if(option==="dks")Object.assign(mode,{dynamicTravel:travel(key.dynamicTravel),triggerModes:key.triggerModes??[0,0,0,0]});
+        if(option==="mt")mode.mt_time=Math.trunc((key.mt_time??0)/10)*10;
+        return mode;
+    });
+    return {layers:expectedLayers,magnetismModes};
+}
 async function processX98Restore(driver){
     const device=driver.dj;
     const request=x98RestoreRequests.get(device);
@@ -1574,7 +1718,7 @@ async function processX98Restore(driver){
         device.读取设备状态事件!=="none_调用结束"||device.恢复默认状态事件!=="none_调用结束")return;
     request.started=true;
     const {index}=request;
-    let {profile}=request, currentModes;
+    let {profile}=request, currentModes, currentRate;
     const dev=driver.dev;
     const checkSlot=()=>{
         if(request.expired||v.getCurrentDevice()!==device||!device.isOnline||device.KB改键设置.当前按键层!==index){
@@ -1586,6 +1730,12 @@ async function processX98Restore(driver){
             checkSlot();
             if(await dev.getCurrentProfile()!==index)throw new Error("O teclado não confirmou o slot selecionado.");
         });
+        if(profile?.reportRate){
+            currentRate=await readX98ReportRate(dev);
+            checkSlot();
+            setX98ReportedRate(driver,currentRate);
+            if(currentRate===undefined)throw new Error("O teclado não confirmou a taxa USB atual.");
+        }
         if(profile===null){
             currentModes=await observeX98Step(request,"magneticPlan",()=>readX98Magnetic(dev));
             profile=x98FactorySlotProfile(dev,currentModes??[]);
@@ -1616,6 +1766,7 @@ async function processX98Restore(driver){
                 return current.map(mode=>saved.get(mode.original+":"+mode.index)??mode);
             });
         }
+        if(request.expect)await request.expect(await x98RestoreExpectation(dev,layers,modes));
         await observeX98Step(request,"mapping",async()=>{
             for(const layer of layers){
                 checkSlot();
@@ -1658,15 +1809,16 @@ async function processX98Restore(driver){
         if(profile.reportRate){
             await observeX98Step(request,"rate",async()=>{
                 checkSlot();
-                const current=await dev.getReportRate();
-                checkSlot();
-                if(current===profile.reportRate)return;
+                if(currentRate===profile.reportRate)return;
                 request.mayHaveWritten=true;
-                if(!await dev.setReportRate(profile.reportRate)||await dev.getReportRate()!==profile.reportRate){
+                setX98ReportedRate(driver,undefined);
+                if(!await dev.setReportRate(profile.reportRate)){
                     throw new Error("A taxa de atualização não foi confirmada.");
                 }
-                device.其他设置.reportRate=profile.reportRate;
-                driver.prevReportRate=profile.reportRate;
+                const confirmed=await readX98ReportRate(dev);
+                checkSlot();
+                setX98ReportedRate(driver,confirmed);
+                if(confirmed!==profile.reportRate)throw new Error("A taxa de atualização não foi confirmada.");
             });
         }
         driver.___存储按键信息(layers,modes?[{profile:index,modes}]:[],[]);
@@ -3048,9 +3200,22 @@ function startX98Shell(){
     Are({div:document.getElementById("app")});
 }
 if(localStorage.getItem("x98-backup-journal-v1")){
-    import("./perfis-x98he.mjs").then(module=>module.recoverLocalBackup()).then(startX98Shell).catch(()=>{
-        const host=document.getElementById("app");
-        host.textContent="A recuperação do backup local está pendente. Reabra o driver após liberar espaço.";
+    const host=document.getElementById("app");
+    import("./perfis-x98he.mjs").then(module=>{
+        try{module.recoverLocalBackup();}
+        catch(error){
+            const message=document.createElement("p"),save=document.createElement("button");
+            message.textContent=error.message||"A recuperação do backup local está pendente.";
+            message.setAttribute("role","alert");
+            save.type="button";save.textContent="Exportar dados para recuperação";
+            save.setAttribute("data-slot","button");save.setAttribute("data-variant","outline");
+            save.onclick=()=>module.exportBackupRecovery();
+            host.replaceChildren(message,save);
+            return;
+        }
+        startX98Shell();
+    }).catch(()=>{
+        host.textContent="Não foi possível carregar a recuperação do backup local. Os dados continuam no PC.";
         host.setAttribute("role","alert");
     });
 }else startX98Shell();
@@ -3058,12 +3223,100 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker};
+export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,readX98ConfiguredRate,readX98UsbIntervals,formatX98UsbIntervals,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightTargets,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,x98LightingText,X98Picker};
 export{
 '@
 $bundle = Replace-Once $bundle 'Are({div:document.getElementById("app")});export{' $initialization
 $bundle = $bundle.Replace('#74EBD5', '#ffd634').Replace('#74ebd5', '#ffd634')
 
+$x98UsbIntervalProbe = @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$devices = @(Get-PnpDevice -PresentOnly | Where-Object InstanceId -Match '^USB\\VID_3151&PID_5029\\')
+if ($devices.Count -ne 1) { '[]'; return }
+$id = $devices[0].InstanceId
+$parent = (Get-PnpDeviceProperty -InstanceId $id -KeyName 'DEVPKEY_Device_Parent').Data
+$port = (Get-PnpDeviceProperty -InstanceId $id -KeyName 'DEVPKEY_Device_Address').Data
+$native = @"
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+public static class X98HubInterval {
+    private static Guid HubInterface = new Guid("f18a0e88-c30c-11d0-8815-00a0c906bed8");
+
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern int CM_Get_Device_Interface_List_SizeW(out uint length, ref Guid guid, string instance, uint flags);
+    [DllImport("cfgmgr32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern int CM_Get_Device_Interface_ListW(ref Guid guid, string instance, [Out] char[] list, uint length, uint flags);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security,
+        uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, byte[] input, int inputLength,
+        [Out] byte[] output, int outputLength, out int size, IntPtr overlapped);
+
+    public static int[] Read(string parent, uint port) {
+        uint length;
+        if (String.IsNullOrEmpty(parent) || port < 1 || port > 127 ||
+            CM_Get_Device_Interface_List_SizeW(out length, ref HubInterface, parent, 0) != 0 ||
+            length < 3 || length > 4096) return new int[0];
+        char[] interfaces = new char[length];
+        if (CM_Get_Device_Interface_ListW(ref HubInterface, parent, interfaces, length, 0) != 0)
+            return new int[0];
+        string[] paths = new string(interfaces).Split(new[]{'\0'}, StringSplitOptions.RemoveEmptyEntries);
+        if (paths.Length != 1) return new int[0];
+        using (SafeFileHandle handle = CreateFileW(paths[0], 0x40000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+            if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            byte[] input = new byte[1024], output = new byte[1024];
+            Buffer.BlockCopy(BitConverter.GetBytes(port), 0, input, 0, 4);
+            int size;
+            // IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX targets the parent hub.
+            if (!DeviceIoControl(handle, 0x220448, input, input.Length, output, output.Length, out size, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            return Parse(output, size, port);
+        }
+    }
+
+    public static int[] Parse(byte[] bytes, int size, uint port) {
+        // The legacy IOCTL reports up to High-Speed. Reject USB 3.x descriptors.
+        if (size < 35 || size > bytes.Length || BitConverter.ToUInt32(bytes, 0) != port ||
+            bytes[4] != 18 || bytes[5] != 1 || BitConverter.ToUInt16(bytes, 6) >= 0x0300 ||
+            BitConverter.ToUInt16(bytes, 12) != 0x3151 || BitConverter.ToUInt16(bytes, 14) != 0x5029 ||
+            bytes[22] == 0 || bytes[23] != 2 || bytes[24] != 0) return new int[0];
+        // Parse USB_NODE_CONNECTION_INFORMATION_EX and USB_PIPE_INFO with the
+        // packed or naturally aligned layout, validating every endpoint header.
+        foreach (int countOffset in new[]{27,28}) {
+            int count = BitConverter.ToInt32(bytes, countOffset);
+            if (count < 1 || count > 30 || BitConverter.ToInt32(bytes, countOffset + 4) != 1) continue;
+            int first = countOffset + 8;
+            foreach (int stride in new[]{11,12}) {
+                if (first + count * stride > size) continue;
+                List<int> intervals = new List<int>();
+                bool valid = true;
+                for (int i = 0; i < count; i++) {
+                    int offset = first + i * stride;
+                    if (bytes[offset] != 7 || bytes[offset+1] != 5) { valid = false; break; }
+                    if ((bytes[offset+2] & 128) == 0 || (bytes[offset+3] & 3) != 3) continue;
+                    int interval = bytes[offset+6];
+                    if (interval < 1 || interval > 16) { valid = false; break; }
+                    intervals.Add(interval);
+                }
+                if (valid) return intervals.ToArray();
+            }
+        }
+        return new int[0];
+    }
+}
+"@
+Add-Type -TypeDefinition $native
+$values = [X98HubInterval]::Read($parent, $port)
+ConvertTo-Json -InputObject @($values) -Compress
+'@
+$encodedUsbProbe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($x98UsbIntervalProbe.Replace("`r`n", "`n")))
+$bundle = Replace-Once $bundle '__X98_USB_INTERVAL_PROBE__' $encodedUsbProbe
 $bundle = $bundle.Replace('__X98_RELEASE__',$releaseDisplay).Replace('__X98_OEM__',$release.DriverVersion)
 $generated = [ordered]@{
     'index.html' = $encode.GetBytes($index)
@@ -3107,8 +3360,24 @@ $prior = @{
     'js/index.b078bf5f.js' = '9A0D601CD89706E1D305D014BF69C5F1D69D8B0971C260DA768FE6ACF434B1E4'
     'js/perfis-x98he.mjs' = '4E2E3DC84C5A3FAF91A9D65E163489A08A9C487B61A967CB4060856A7D28EAA2'
 }
+$previousCandidate = $prior.Clone()
+$previousCandidate['js/index.b078bf5f.js'] = 'E5B832B3BE4781D722A609EB606DC1CA1F381CDE9339592EC8580D891A785131'
+$previousCandidate['js/perfis-x98he.mjs'] = '1871C585A762D2C1D2D0067D57AC7AA67EB483E75AE3984C42B83A53F4981DA9'
+$receiptCandidate = $previousCandidate.Clone()
+$receiptCandidate['js/index.b078bf5f.js'] = 'BB745DA7E8921FDA8FE35C4CC15AC2E0D663865089E15631FAD0287CF827AD32'
+$receiptCandidate['js/perfis-x98he.mjs'] = '94A69FB7B7D63B5799F3DFA09B859F1172B9899A9712849D730FB92AEC9E897D'
+$readRateCandidate = $receiptCandidate.Clone()
+$readRateCandidate['js/index.b078bf5f.js'] = '38EFFD79445815F0404EFEB43D116B9D9D0291B5150965391E6D83ED254C759F'
+$rateEchoCandidate = $readRateCandidate.Clone()
+$rateEchoCandidate['js/index.b078bf5f.js'] = '3C8150C663082C758D211B49FCBBCEFFEF0467CC18C1B8408E8BEB70A011F966'
+$rateEchoCandidate['js/perfis-x98he.mjs'] = 'F77F54A83BEEF93C37934790AEA21E59F5BC20531D5BC62B54F81EF86A318544'
+$rateEchoCandidate['assets/perfis-x98he.css'] = '892019486DD4E3D4C21F33AA84AC2B5D9CEC4EDE05FB1C7B46F830E74BEF40A0'
 $cleanMatch = $true
 $priorMatch = $true
+$previousCandidateMatch = $true
+$receiptCandidateMatch = $true
+$readRateCandidateMatch = $true
+$rateEchoCandidateMatch = $true
 $currentMatch = $true
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -3117,10 +3386,14 @@ try {
         $expected = [BitConverter]::ToString($sha.ComputeHash([byte[]]$generated[$relative])).Replace('-','')
         if ($actual -ne $base[$relative]) { $cleanMatch = $false }
         if ($actual -ne $prior[$relative]) { $priorMatch = $false }
+        if ($actual -ne $previousCandidate[$relative]) { $previousCandidateMatch = $false }
+        if ($actual -ne $receiptCandidate[$relative]) { $receiptCandidateMatch = $false }
+        if ($actual -ne $readRateCandidate[$relative]) { $readRateCandidateMatch = $false }
+        if ($actual -ne $rateEchoCandidate[$relative]) { $rateEchoCandidateMatch = $false }
         if ($actual -ne $expected) { $currentMatch = $false }
     }
 } finally { $sha.Dispose() }
-if (!$cleanMatch -and !$priorMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
+if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
 if ($Remover -and $cleanMatch) {
     Write-Output 'A interface original já está presente.'
     return

@@ -1178,6 +1178,7 @@ body { background:#131416; }
 #app .x98-travel :is(div[style*="white-space: nowrap"],.x98-split-travel) div[style*="font-size"] { font-size:14px !important; }
 #app .x98-rate { width:min(248px,100%) !important; }
 #app .x98-rate strong { font-weight:550; font-size:15px; }
+#app .x98-usb-interval { font-size:12px; line-height:1.4; color:inherit; }
 /* Ajuda, perfis, comandos e atalhos */
 body :is(.attackshark-help-tip,.x98-hint,#key-binding-tip) {
   position:fixed; z-index:10001 !important; max-width:min(320px,calc(100vw - 24px)); box-sizing:border-box;

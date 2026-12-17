@@ -125,12 +125,17 @@ async function apply(mode) {
     deny = true,
     output = [],
     change = false;
+  const mockLight={type:"LightOff",bright:1,speed:3,rgb:0,dazzle:false,option:1};
+  const initialKeys=[{original:4,type:"ConfigNormal",value:4}];
+  let hardware={value:initialKeys,configValuesForAllSonProfiles:[initialKeys,[],[],[]],
+    magnetismModes:[{original:4,index:0,travel:2}]};
   const profileApi = Function(
     "app",
     "localStorage",
     "requestX98Lighting",
     "requestX98Snapshot",
     "requestX98Restore",
+    "readX98ConfiguredRate",
     "save",
     "ask",
     "status",
@@ -143,21 +148,17 @@ async function apply(mode) {
     localStorage,
     async (_, i, rgb) => {
       if (rgb) output.push("rgb");
-      return {
-        type: "LightOff",
-        bright: 1,
-        speed: 3,
-        rgb: 0,
-        dazzle: false,
-        option: 1,
-      };
+      return mockLight;
     },
-    async () => ({
-      value:[{original:4,type:"ConfigNormal",value:4}],
-      configValuesForAllSonProfiles:[[{original:4,type:"ConfigNormal",value:4}],[],[],[]],
-      magnetismModes:[{original:4,index:0,travel:2}]
-    }),
-    async () => output.push("keys"),
+    async () => structuredClone(hardware),
+    async (_,i,profile,progress,expect) => {
+      const layers=[profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)];
+      await expect({layers});
+      assert.equal(profile.reportRate,undefined,"unconfirmed rate must be omitted from the write plan");
+      output.push("keys");
+      hardware={...hardware,value:layers[0],configValuesForAllSonProfiles:layers};
+    },
+    () => undefined,
     (i, p) => (saved = p),
     async (...args) => {
       confirmation = args;
@@ -173,7 +174,7 @@ async function apply(mode) {
     configs: [2, 0, 3, 1].map((i) => ({
       profile: 0,
       sonProfile: i,
-      configs: [{ id: i }],
+      configs: [{ id:i,original:4,type:"ConfigNormal",value:4+i }],
     })),
     fnConfigs: [],
     磁轴: [],
@@ -186,6 +187,11 @@ async function apply(mode) {
   assert.equal(confirmation[2], 'Salvar “Exemplo” no slot 1?');
   assert.equal(confirmation[3].rgbChanged, false);
   assert.equal(output.length, 0);
+  assert.equal(profileApi.readRecovery().length,0);
+  const expectsRate={name:"Exemplo",value:initialKeys,magnetismModes:[],configValuesForAllSonProfiles:[initialKeys,[],[],[]],reportRate:8000};
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.match(confirmation[1].at(-1),/taxa atual está sem confirmação/);
+  assert.equal(output.length,0);
   assert.equal(profileApi.readRecovery().length,0);
   deny = false;
   await profileApi.storeOnDevice(0, entry, null);
@@ -214,6 +220,11 @@ async function apply(mode) {
     ...before,magnetismModes:[{original:4,index:0,travel}]
   }),[]);
   assert.deepEqual(archive.map(item=>item.profile.magnetismModes[0].travel),[4,3,2]);
+  output = [];
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.deepEqual(output,["keys"]);
+  assert.equal(expectsRate.reportRate,8000,"keep the legacy backup intact");
+  assert.equal(saved.profile.reportRate,undefined);
   output = [];
   change = true;
   await assert.rejects(profileApi.storeOnDevice(0, entry, saved.profile));

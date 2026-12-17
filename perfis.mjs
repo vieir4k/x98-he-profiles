@@ -1,4 +1,4 @@
-import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop } from "./index.b078bf5f.js";
+import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, readX98ConfiguredRate, readX98UsbIntervals, formatX98UsbIntervals, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -32,34 +32,54 @@ const receiptLabels = {
     failed:"Falha antes da gravação", confirmed:"Confirmado", accepted:"Aceito, conferência USB pendente", reconciled:"Conferido por leitura",
     localFailed:"Confirmado no teclado, cópia no PC pendente"
 };
+const receiptFields = ["mapping", "magnetic", "lighting", "rate"];
+
+function validWriteExpectation(expected) {
+    const hash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+    return hash(expected?.mapping) && hash(expected.magnetic) &&
+        [expected.lighting, expected.rate].every(value => value === undefined || hash(value));
+}
 
 function readWriteReceipt(index, storage = localStorage) {
     const raw=storage.getItem(receiptKey(index));
     if(raw==null)return null;
     try {
         const data=JSON.parse(raw);
-        if(data?.version===1 && data.slot===index && Array.isArray(data.steps) &&
-            Object.hasOwn(receiptLabels,data.result))return data;
+        if ([1,2].includes(data?.version) && data.slot===index && Array.isArray(data.steps) &&
+            Object.hasOwn(receiptLabels,data.result) &&
+            (data.version===1 || data.result==="failed" || openReceiptStates.has(data.result) ||
+                validWriteExpectation(data.expected))) return data;
     } catch { /* An invalid record also requires a new USB read. */ }
     return {version:1,slot:index,result:"unknown",requiresRGB:true,steps:[]};
 }
 
-function confirmWriteReceipt(index, profile, storage = localStorage) {
-    const data=readWriteReceipt(index,storage);
-    if(!data || !openReceiptStates.has(data.result))return true;
-    if(data.requiresRGB && !profile.lighting)return false;
-    if(data.requiresRate && !profile.reportRate)return false;
-    storage.setItem(receiptKey(index),JSON.stringify({...data,result:"reconciled",reviewed:Date.now()}));
-    return true;
+async function confirmWriteReceipt(index, profile, storage = localStorage) {
+    const key = receiptKey(index);
+    const raw = storage.getItem(key);
+    const receipt = readWriteReceipt(index, storage);
+    if (!receipt || !openReceiptStates.has(receipt.result)) return "none";
+    if (receipt.version !== 2 || !validWriteExpectation(receipt.expected)) return "no-reference";
+    const result = await compareWriteExpectation(receipt.expected, profile);
+    if (storage.getItem(key) !== raw) throw new Error("O comprovante mudou durante a conferência. Leia o slot novamente.");
+    if (result === "match") {
+        storage.setItem(key, JSON.stringify({...receipt, result:"reconciled", reviewed:Date.now()}));
+    }
+    return result;
 }
 
-async function withWriteReceipt(index, kind, coverage, action, storage = localStorage) {
+async function withWriteReceipt(index, kind, action, storage = localStorage) {
     if(openReceiptStates.has(readWriteReceipt(index,storage)?.result)) {
         throw new Error("Use Conferir por USB antes de gravar de novo.");
     }
-    const receipt={version:1,id:crypto.randomUUID(),slot:index,kind,started:Date.now(),result:"pending",
-        requiresRGB:!!coverage.rgb,requiresRate:!!coverage.rate,steps:[]};
-    const persist=()=>storage.setItem(receiptKey(index),JSON.stringify(receipt));
+    const key = receiptKey(index);
+    const receipt={version:2,id:crypto.randomUUID(),slot:index,kind,started:Date.now(),result:"pending",steps:[]};
+    let saved = storage.getItem(key);
+    function persist() {
+        if(storage.getItem(key)!==saved)throw new Error("O comprovante mudou durante a gravação.");
+        const next=JSON.stringify(receipt);
+        storage.setItem(key,next);
+        saved=next;
+    }
     try { persist(); }
     catch { throw new Error("Sem espaço para guardar o comprovante. A gravação não começou."); }
     let closed=false;
@@ -70,10 +90,33 @@ async function withWriteReceipt(index, kind, coverage, action, storage = localSt
         persist();
     }
     let deviceConfirmed=false;
+    async function expect(profile) {
+        try {
+            const expected = await writeExpectation(profile);
+            if (closed) throw new Error("A tentativa de gravação já terminou.");
+            if (!validWriteExpectation(expected)) throw new Error("A referência está incompleta.");
+            receipt.expected = expected;
+            persist();
+        } catch (cause) {
+            delete receipt.expected;
+            throw Object.assign(new Error("Não foi possível registrar os valores esperados. A gravação não começou.", {cause}),
+                {outcomeUnknown:false});
+        }
+    }
+    async function verify(profile) {
+        if (!validWriteExpectation(receipt.expected) ||
+            await compareWriteExpectation(receipt.expected, profile) !== "match") {
+            step("verify","failed",0);
+            throw new Error("A leitura final não confirmou os valores esperados. Confira o slot antes de gravar novamente.");
+        }
+        step("verify","ok",0);
+        deviceConfirmed=true;
+    }
     try {
-        const value=await action(step,()=>{deviceConfirmed=true;});
+        const value=await action(step,expect,verify);
+        if (!deviceConfirmed) throw new Error("A gravação ficou pendente de conferência por USB.");
         closed=true;
-        receipt.result=receipt.steps.some(item=>item.phase==="mapping"&&item.result==="accepted")?"accepted":"confirmed";
+        receipt.result="confirmed";
         receipt.finished=Date.now();
         persist();
         return value;
@@ -279,6 +322,33 @@ function canonical(value) {
 
 const sameValue = (left,right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 
+async function writeExpectation(profile, fields = receiptFields) {
+    const layers = profile.configValuesForAllSonProfiles;
+    const magnetic = profile.magnetismModes?.filter(key => key.original !== 0);
+    const lighting = profile.lighting;
+    const values = {
+        mapping: layers?.length === 4 && Array.isArray(profile.value) ?
+            [profile.value, ...layers.slice(1)].map(layer => [...keyed(layer)].sort()) : undefined,
+        magnetic: magnetic?.length ? [...keyed(magnetic)].sort() : undefined,
+        lighting: lighting?.type === "LightOff" ? {type:"LightOff"} :
+            lighting?.picture ? {...lighting, picture:[...lighting.picture].sort((a,b)=>a.hid-b.hid || a.index-b.index)} : lighting,
+        rate: profile.reportRate > 0 ? profile.reportRate : undefined
+    };
+    const hashes = await Promise.all(fields.filter(field => values[field] !== undefined).map(async field => {
+        const bytes = new TextEncoder().encode(JSON.stringify(canonical(values[field])));
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        return [field, Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("")];
+    }));
+    return Object.fromEntries(hashes);
+}
+
+async function compareWriteExpectation(expected, profile) {
+    const fields = receiptFields.filter(field => expected[field] !== undefined);
+    const actual = await writeExpectation(profile, fields);
+    if (fields.some(field => actual[field] === undefined)) return "incomplete";
+    return fields.every(field => expected[field] === actual[field]) ? "match" : "mismatch";
+}
+
 function addToCatalog(catalog, profiles, slot) {
     const known = new Set(catalog.map(item => JSON.stringify(canonical(item.profile))));
     const updated = [...catalog];
@@ -310,10 +380,20 @@ function mergeLegacy(profiles, aliases = {}) {
     return normalizeSlots(slots);
 }
 
+function backupRecoveryData(storage = localStorage) {
+    return {
+        format: "x98he-local-recovery-v1",
+        records: Object.fromEntries([backupJournalKey,slotsKey,catalogKey,artKey,recoveryKey]
+            .map(key => [key,storage.getItem(key)]))
+    };
+}
+
 function undoBackupTransaction(storage = localStorage) {
     const raw = storage.getItem(backupJournalKey);
     if (raw == null) return false;
-    const journal = JSON.parse(raw);
+    let journal;
+    try { journal = JSON.parse(raw); }
+    catch (error) { throw new Error("O registro de recuperação do backup está inválido.",{cause:error}); }
     const allowed = new Set([slotsKey,catalogKey,artKey]);
     if (journal?.version !== 1 || !Array.isArray(journal.before) || !journal.before.length ||
         journal.before.some(pair => !Array.isArray(pair) || pair.length !== 2 ||
@@ -1154,7 +1234,8 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         const profile = slotData(snapshot, index, profileName(entry.name || defaultName(index)));
         const lighting = device.deviceType.connect === "usb" ? await requestX98Lighting(device, index) : entry.profile?.lighting;
         assertActive(device, index);
-        return safeProfile({ ...profile, reportRate: device.其他设置?.reportRate, lighting });
+        const reportRate = device.deviceType.connect === "usb" ? readX98ConfiguredRate(device) : device.其他设置?.reportRate;
+        return safeProfile({ ...profile, reportRate, lighting });
     }
 
     async function readDeviceProfile(device,index) {
@@ -1168,6 +1249,12 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         catch { /* A confirmed keyboard read can still be used without a lighting snapshot. */ }
         assertActive(device,index);
         return safeProfile({deviceType:{id:deviceId},name:defaultName(index),...data,lighting});
+    }
+
+    function plannedReceipt(before, plan) {
+        const layers = before.configValuesForAllSonProfiles.map((layer,index) => plan.layers[index] ?? layer);
+        return {...before, value:layers[0], configValuesForAllSonProfiles:layers,
+            magnetismModes:plan.magnetismModes ?? before.magnetismModes};
     }
 
     async function capture(index, entry) {
@@ -1206,12 +1293,12 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                 : "Os ajustes do app vão substituir os deste slot. Uma cópia ficará no PC.";
         status("Lendo o slot ativo para comparar…");
         const before = await readDeviceProfile(device,index);
-        if (profile.reportRate && !before.reportRate) {
-            throw new Error("O teclado não confirmou a taxa de atualização atual. Tente ler o slot de novo antes de gravar.");
-        }
-        const comparison = compareProfiles(before,profile);
+        const preserveRate = profile.reportRate && before.reportRate === undefined;
+        const appliedProfile = preserveRate ? {...profile,reportRate:undefined} : profile;
+        const comparison = compareProfiles(before,appliedProfile);
         const action = imported ? "Aplicar" : "Salvar";
-        const details=describeBackup(profile);
+        const details=describeBackup(appliedProfile);
+        if(preserveRate)details.push("A taxa atual está sem confirmação e será preservada.");
         const choice=await ask(message,details,action+" “"+profile.name+"” no slot "+(index+1)+"?",comparison,false,
             imported?"Aplicar no teclado":"Salvar no teclado",{rgb:!!(imported&&profile.lighting&&before.lighting)});
         if(!choice)return;
@@ -1234,20 +1321,21 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         }
         const rgbOnly=choice==="rgb";
         const includeRGB=rgbOnly||!!(imported&&profile.lighting);
-        await withWriteReceipt(index,rgbOnly?"rgb":"profile",{rgb:includeRGB,rate:!rgbOnly&&profile.reportRate},
-            async (step, confirmDevice) => {
+        const expected = {...before, lighting:includeRGB ? profile.lighting : before.lighting,
+            reportRate:(!rgbOnly && appliedProfile.reportRate) || before.reportRate};
+        await withWriteReceipt(index,rgbOnly?"rgb":"profile",
+            async (step, expect, verify) => {
                 const progress=(phase,result,elapsed)=>{
                     recordUsb(index,phase,result,elapsed);
                     step(phase,result,elapsed);
                 };
                 if(rgbOnly){
+                    await expect(expected);
                     status("Gravando apenas o RGB…");
                     await usbStep(index,"rgb",()=>requestX98Lighting(device,index,profile.lighting));
                     step("rgb","ok",0);
                     const after=await readDeviceProfile(device,index);
-                    if(!sameValue({...before,lighting:profile.lighting},after))throw Error("A conferência final não coincidiu.");
-                    step("verify","ok",0);
-                    confirmDevice();
+                    await verify(after);
                     const name=entry.name||defaultName(index);
                     if(entry.needsRestore)saveCatalog(addToCatalog(catalog,[safeProfile(after,name)],index));
                     else save(index,{name,profile:safeProfile(after,name),needsRestore:false});
@@ -1257,16 +1345,16 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     return;
                 }
                 status("Gravando e conferindo o perfil…");
-                await usbStep(index,"write",()=>requestX98Restore(device,index,profile,progress));
+                await usbStep(index,"write",()=>requestX98Restore(device,index,appliedProfile,progress,
+                    plan=>expect(plannedReceipt(expected,plan))));
                 assertActive(device,index);
                 if(includeRGB){
                     status("Aplicando e conferindo RGB…");
                     await usbStep(index,"rgb",()=>requestX98Lighting(device,index,profile.lighting));
                     step("rgb","ok",0);
                 }
-                assertActive(device,index);
-                confirmDevice();
-                try { save(index,{name:profile.name,profile,needsRestore:false}); }
+                await verify(await readDeviceProfile(device,index));
+                try { save(index,{name:profile.name,profile:appliedProfile,needsRestore:false}); }
                 catch(error) {
                     recordUsb(index,"local","failed",0);
                     step("local","failed",0);
@@ -1322,26 +1410,22 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         if(entry.profile)saveCatalog(addToCatalog(catalog,[entry.profile],index));
         assertActive(device,index);
         status("Restaurando as teclas e os ajustes magnéticos…");
-        await withWriteReceipt(index,"slot-reset",{rgb:true},async (step,confirmDevice)=>{
+        const expected = {...before, lighting:light ?? before.lighting};
+        await withWriteReceipt(index,"slot-reset",async (step,expect,verify)=>{
             const progress=(phase,result,elapsed)=>{
                 recordUsb(index,phase,result,elapsed);
                 step(phase,result,elapsed);
             };
-            await usbStep(index,"write",()=>requestX98Restore(device,index,null,progress));
+            await usbStep(index,"write",()=>requestX98Restore(device,index,null,progress,
+                plan=>expect(plannedReceipt(expected,plan))));
             assertActive(device,index);
             if(light){
                 status("Restaurando o RGB do slot…");
                 await usbStep(index,"rgb",()=>requestX98Lighting(device,index,light));
                 step("rgb","ok",0);
             }
-            assertActive(device,index);
             const after=await readDeviceProfile(device,index);
-            const expected=light??before.lighting;
-            if(expected.type==="LightOff"?after.lighting?.type!=="LightOff":!sameValue(after.lighting,expected)){
-                throw Error("O RGB final não foi confirmado.");
-            }
-            step("verify","ok",0);
-            confirmDevice();
+            await verify(after);
             save(index,{name,profile:safeProfile(after,name),needsRestore:false});
             step("local","ok",0);
             status("Slot "+(index+1)+" restaurado e conferido. "+source);
@@ -1654,11 +1738,14 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         }
     }
 
+    let diagnosticUsb;
     function refreshDiagnostics(message = "") {
         const device = keyboard();
         const review = indexes.filter(needsUsbReview).map(i=>i+1);
         const transport = {usb:"USB","24g":"2,4 GHz",bt:"Bluetooth"}[device?.deviceType?.connect]??"indisponível";
         const usbVersion = device?.deviceType?.version?.usb;
+        const configuredRate = readX98ConfiguredRate(device);
+        const intervals = device?.isOnline && diagnosticUsb?.device === device ? diagnosticUsb.intervals : [];
         const firmware = Number.isInteger(usbVersion) && usbVersion>0 ?
             `ID${deviceId}_V${usbVersion.toString(16).toUpperCase()}` : null;
         const report = [
@@ -1667,6 +1754,11 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             `Conexão: ${device?.isOnline?transport:"desconectado"}`,
             `Último slot confirmado nesta sessão: ${lastUsbSlot===null?"—":lastUsbSlot+1}`,
             "",
+            ...(transport === "USB" ? [
+                "Taxa configurada: " + (configuredRate === undefined ? "Não confirmada" : configuredRate.toLocaleString("pt-BR")+" Hz"),
+                "Intervalo USB: " + (intervals ? formatX98UsbIntervals(intervals,true) : "Lendo o hub…"),
+                ""
+            ] : []),
             review.length ? "Releitura necessária · slot "+review.join(", ") : "Sem gravação pendente de conferência.",
             ...usbHistory.map(entry=>`Slot ${entry.slot} · ${entry.phase} · ${entry.result} · ${entry.elapsed} ms`)
         ];
@@ -1694,8 +1786,15 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     find("[data-close-recovery]").onclick = ()=>recoveryDialog.close();
     panel.addEventListener("x98-open-diagnostics",()=>{if(!busy)openDiagnostics()});
     function openDiagnostics() {
+        const device = keyboard();
+        const usb = diagnosticUsb = device?.isOnline && device.deviceType.connect === "usb" ? {device} : undefined;
         refreshDiagnostics();
         diagnosticDialog.showModal();
+        if (usb) readX98UsbIntervals(device).then(intervals => {
+            if (usb !== diagnosticUsb || !diagnosticDialog.open) return;
+            usb.intervals = intervals;
+            refreshDiagnostics(find("[data-diagnostic-state]").textContent);
+        });
     }
     find("[data-close-diagnostics]").onclick = ()=>diagnosticDialog.close();
     find("[data-copy-diagnostics]").onclick = async () => {
@@ -1715,8 +1814,17 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         try {
             const profile = await readDeviceProfile(device,index);
             message = profile.lighting ? "Leitura de teclas, ajustes magnéticos e RGB confirmada." : "Leitura de teclas e ajustes magnéticos confirmada. RGB indisponível.";
-            if(!confirmWriteReceipt(index,profile))message+=" A revisão ainda precisa dos dados ausentes.";
-            if(profile.lighting)sessionStorage.removeItem("x98-review-"+index);
+            const outcome = await confirmWriteReceipt(index,profile);
+            if (outcome === "match") {
+                sessionStorage.removeItem("x98-review-"+index);
+                message = "A leitura do slot corresponde aos valores esperados. Uma nova gravação está liberada.";
+            } else if (outcome === "mismatch") {
+                message = "A leitura divergiu dos valores esperados. O slot continua bloqueado para gravação.";
+            } else if (outcome === "incomplete") {
+                message = "A leitura ainda está incompleta. O slot continua bloqueado para gravação.";
+            } else if (outcome === "no-reference" || needsUsbReview(index)) {
+                message = "O comprovante não contém os valores esperados. O slot continua bloqueado para gravação.";
+            }
         } catch (error) {
             message = error.message || "A leitura não foi confirmada. Confira a conexão USB.";
         } finally {
@@ -2163,7 +2271,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         try {
             catalog = readCatalog();
         }
-        catch (error) { status(error.message, true); return; }
+        catch (error) { showBackupReadError(error); return; }
         ready = true;
         status("");
         render();
@@ -2179,7 +2287,12 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             const origin = showDownloads.source === "like" ? "like" : showDownloads === true ? "local" : "arts";
             void openDownloads(true, origin, indexes.includes(showDownloads.destination) ? showDownloads.destination : selectedSlot);
         }
-    }).catch(error => status(error.message, true));
+    }).catch(showBackupReadError);
+    function showBackupReadError(error) {
+        if (stopped) return;
+        status(error instanceof SyntaxError ? "Não foi possível ler os perfis salvos no PC." : error.message,true);
+        find(".slot-status").append(" ",button("Exportar dados para recuperação",exportBackupRecovery,false));
+    }
     return () => {
         stopped = true;
         unbindBackdrops.forEach(unbind=>unbind());
@@ -2199,3 +2312,4 @@ export function mountProfiles(host, target, showDownloads, incoming) {
 
 
 export function recoverLocalBackup() { return undoBackupTransaction(); }
+export function exportBackupRecovery() { download(backupRecoveryData(),"x98he-recuperacao-local.json"); }
