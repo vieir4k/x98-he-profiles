@@ -1,5 +1,7 @@
 # Relatório executivo · X98 HE Control Center
 
+> **Direção atual.** O mantenedor escolheu manter o layout existente em 17 de dezembro de 2026. O redesign apresentado neste relatório é histórico. Consulte o [roadmap atualizado](ROADMAP.md#p1--desempenho-e-confiabilidade-com-o-layout-atual).
+
 ## Nível atual
 
 O app é uma **candidata funcional homologada no escopo P0 para o X98 HE**, com instalação reversível, dados locais preservados, backups transacionais, histórico, Comunidade e comprovantes no fluxo de Perfis. Há evidência física de identificação do V502, leitura das matrizes dos quatro slots, leitura de atuação, soltura, Rapid Trigger e efeito RGB do slot ativo, além de aplicação e restauração controladas de mapeamento, HE e RGB. A cobertura ainda é desigual entre os editores do fabricante e o painel criado pelo projeto. Em experiência de produto, a navegação, os destinos dos dados e a profundidade de teste ainda ficam aquém da organização vista nos concorrentes de referência. [Inventário funcional](INVENTARIO-FUNCIONAL.md) · [Homologação P0](../p0/ESTADO-DA-HOMOLOGACAO.md)

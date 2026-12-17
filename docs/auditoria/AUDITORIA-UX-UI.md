@@ -1,5 +1,7 @@
 # Auditoria UX/UI e proposta de redesign integral
 
+> **Decisão posterior.** O mantenedor escolheu conservar o layout atual em 17 de dezembro de 2026. As propostas de redesign abaixo e os protótipos visuais ficam como registro da auditoria. O [roadmap em vigor](ROADMAP.md#p1--desempenho-e-confiabilidade-com-o-layout-atual) descreve a continuação técnica.
+
 ## Diagnóstico da interface atual
 
 Foram consultadas as capturas do histórico, o código renderizado pelo patch no commit P0 e os resultados de homologação. Algumas imagens registram versões anteriores do painel. No código congelado, Perfis já abre uma lista de quatro slots, mostra o painel do slot selecionado e oferece um menu **Mais**. As imagens fundamentam problemas de organização visual, enquanto as afirmações sobre ações atuais seguem o código. As hipóteses sobre facilidade de uso precisam de teste com usuários. [Capturas históricas](../images/) · [Render no P0](../../perfis.mjs#L1979)
