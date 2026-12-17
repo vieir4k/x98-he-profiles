@@ -20,7 +20,8 @@ const expectedHashes = new Set([
     "bb745da7e8921fda8fe35c4cc15ac2e0d663865089e15631fad0287cf827ad32",
     "38effd79445815f0404efeb43d116b9d9d0291b5150965391e6d83ed254c759f",
     "3c8150c663082c758d211b49fcbbceffef0467cc18c1b8408e8beb70a011f966",
-    "af19b11179bf55e4af150b1577ae779b1c17be4ac30ef48ca727d76363f695d9"
+    "af19b11179bf55e4af150b1577ae779b1c17be4ac30ef48ca727d76363f695d9",
+    "041665a9369f0cd73b32f3f560e08cf7b490304eb0673096504c5348a8709fc0"
 ]);
 if (!expectedHashes.has(createHash("sha256").update(original).digest("hex"))) {
     throw new Error("O bundle da cópia não corresponde à candidata homologada.");

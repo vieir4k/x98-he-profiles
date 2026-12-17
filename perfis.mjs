@@ -1,4 +1,4 @@
-import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, readX98ConfiguredRate, readX98UsbIntervals, formatX98UsbIntervals, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop } from "./index.b078bf5f.js";
+import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, readX98ConfiguredRate, readX98UsbIntervals, formatX98UsbIntervals, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop, x98MountStarBlack } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -630,17 +630,75 @@ const previewKeys = [
     "Ctrl:1.25 Win:1.25 Alt:1.25 Space:6.25 Alt Fn Ctrl .2 ← ↓ → .2 0:2 ."
 ];
 
+// Coordinates shared with the Star Black render, grouped by the physical rows above.
+const previewGeometry = [
+    [["Escape",1,1,40,40],["F1",77,1,40,40],["F2",123,1,40,40],["F3",169,1,40,40],["F4",215,1,40,40],["F5",291,1,40,40],["F6",337,1,40,40],["F7",383,1,40,40],["F8",429,1,40,40],["F9",507,1,40,40],["F10",553,1,40,40],["F11",599,1,40,40],["F12",645,1,40,40],["Delete",699,1,40,40],["Insert",753,1,40,40],["PrintScreen",799,1,40,40],["ScrollLock",845,1,40,40],["Pause",891,1,40,40]],
+    [["Backquote",1,56,40,40],["Digit1",47,56,40,40],["Digit2",93,56,40,40],["Digit3",139,56,40,40],["Digit4",185,56,40,40],["Digit5",231,56,40,40],["Digit6",277,56,40,40],["Digit7",323,56,40,40],["Digit8",369,56,40,40],["Digit9",415,56,40,40],["Digit0",461,56,40,40],["Minus",507,56,40,40],["Equal",553,56,40,40],["Backspace",599,56,86,40],["Home",699,56,40,40],["NumLock",753,56,40,40],["NumpadDivide",799,56,40,40],["NumpadMultiply",845,56,40,40],["NumpadSubtract",891,56,40,40]],
+    [["Tab",1,102,66,40],["KeyQ",73,102,40,40],["KeyW",119,102,40,40],["KeyE",165,102,40,40],["KeyR",211,102,40,40],["KeyT",257,102,40,40],["KeyY",303,102,40,40],["KeyU",349,102,40,40],["KeyI",395,102,40,40],["KeyO",441,102,40,40],["KeyP",487,102,40,40],["BracketLeft",533,102,40,40],["BracketRight",579,102,40,40],["Backslash",625,102,60,40],["PageUp",699,102,40,40],["Numpad7",753,102,40,40],["Numpad8",799,102,40,40],["Numpad9",845,102,40,40],["NumpadAdd",891,102,40,86]],
+    [["CapsLock",1,148,72,40],["KeyA",79,148,40,40],["KeyS",125,148,40,40],["KeyD",171,148,40,40],["KeyF",217,148,40,40],["KeyG",263,148,40,40],["KeyH",309,148,40,40],["KeyJ",355,148,40,40],["KeyK",401,148,40,40],["KeyL",447,148,40,40],["Semicolon",493,148,40,40],["Quote",539,148,40,40],["Enter",585,148,100,40],["PageDown",699,148,40,40],["Numpad4",753,148,40,40],["Numpad5",799,148,40,40],["Numpad6",845,148,40,40]],
+    [["ShiftLeft",1,194,92,40],["KeyZ",100,194,40,40],["KeyX",146,194,40,40],["KeyC",192,194,40,40],["KeyV",238,194,40,40],["KeyB",284,194,40,40],["KeyN",330,194,40,40],["KeyM",376,194,40,40],["Comma",422,194,40,40],["Period",468,194,40,40],["Slash",514,194,40,40],["ShiftRight",560,194,79,40],["ArrowUp",653,194,40,40],["Numpad1",753,194,40,40],["Numpad2",799,194,40,40],["Numpad3",845,194,40,40],["NumpadEnter",891,194,40,86]],
+    [["ControlLeft",1,240,48,40],["MetaLeft",55,240,48,40],["AltLeft",109,240,48,40],["Space",163,240,292,40],["AltRight",461,240,40,40],["Fn",507,240,40,40],["ControlRight",553,240,40,40],["ArrowLeft",607,240,40,40],["ArrowDown",653,240,40,40],["ArrowRight",699,240,40,40],["Numpad0",753,240,84,40],["NumpadDecimal",845,240,40,40]]
+];
+
 const motionEffects = {
     LightWave:"Onda", LightNeon:"Néon", LightBreath:"Respiração",
     LightRaindrop:"Chuva", LightSnake:"Serpente", LightLineWave:"Onda linear"
 };
+const accentCaps = new Set(["Escape","Space","Enter","NumpadEnter","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
+const boardLabels = previewKeys.map(row=>row.split(" ").filter(token=>!/^\.\d/.test(token)&&token!=="1.2").map(token=>token.split(":")[0]));
+
+function paintPreview(board, label, paint) {
+    let svg = '<svg class="x98-board x98-preview-board" role="img" aria-label="'+label+'" viewBox="-16 -16 964 322" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect class="x98-preview-shell" x="-13" y="-12" width="958" height="314" rx="19" fill="#252932"/>';
+    previewGeometry.forEach((line,row) => line.forEach(([code,x,y,width,height],column) => {
+        const {color,opacity,phase=0}=paint(code,keyRows[row][column],x,y,row,column);
+        const key=boardLabels[row][column];
+        const accent=accentCaps.has(code);
+        svg += '<g data-key="'+code+'" data-accent="'+accent+'" style="--phase:'+phase.toFixed(3)+'" transform="translate('+x+','+y+')">' +
+            '<rect class="x98-preview-ink" width="'+width+'" height="'+height+'" rx="5" fill="'+color+'" opacity="'+opacity+'"/>' +
+            '<rect class="x98-preview-cap" width="'+width+'" height="'+height+'" rx="5" fill="'+(accent?"#bd932c":"#363c48")+'" stroke="'+color+'"/>' +
+            '<text x="'+width/2+'" y="'+(height/2+4)+'" text-anchor="middle" font-size="'+(key.length>3?11:14)+'">'+(key==="Space"?"—":key)+'</text></g>';
+    }));
+    board.innerHTML = svg + "</svg>";
+    x98MountStarBlack(board.firstElementChild);
+}
+
+export function mountX98Activity(board) {
+    paintPreview(board, "Prévia reativa das teclas do X98 HE", (_code,_hid,x)=>{
+        const hue=Math.round(42+260*x/932);
+        return {color:"hsl("+hue+" 94% 65%)",opacity:0};
+    });
+    board.classList.add("x98-activity-board");
+    const keys=new Map(Array.from(board.querySelectorAll("[data-key]"),key=>[key.dataset.key,key]));
+    let previous=new Set();
+    let lastUsage;
+    return ({pressed,reactive,usage,showHeat})=>{
+        const current=new Set(pressed);
+        board.dataset.reactive=String(reactive);
+        board.dataset.usage=String(showHeat);
+        if(showHeat&&usage!==lastUsage){
+            const most=Math.max(1,...Object.values(usage));
+            for(const [code,key] of keys){
+                const count=usage[code]||0;
+                key.toggleAttribute("data-heat",count>0);
+                if(count)key.style.setProperty("--heat",String(.25+.64*count/most));
+            }
+            lastUsage=usage;
+        }
+        for(const code of previous)if(!current.has(code))keys.get(code)?.removeAttribute("data-down");
+        for(const code of current)if(!previous.has(code))keys.get(code)?.setAttribute("data-down","");
+        previous=current;
+    };
+}
+
 function setPreviewMotion(board,legend,rgb,copyOnly,editor){
     const type=rgb?.type, name=motionEffects[type];
     const row=legend.parentElement;
-    row.querySelector("[data-motion]")?.remove();
+    const previous=row.querySelector("[data-motion]");
     board.removeAttribute("data-animation");
     const source=editor?"Simulação":copyOnly?"Cópia do PC":"RGB do slot";
     if(!name||!rgb.bright){
+        previous?.remove();
         if(rgb&&type!=="LightOff"&&!rgb.bright)legend.textContent=source+" · Brilho zero";
         else if(rgb&&type!=="LightOff"&&!rgb.picture)legend.textContent+=" · Prévia estática";
         return;
@@ -653,7 +711,7 @@ function setPreviewMotion(board,legend,rgb,copyOnly,editor){
     board.style.setProperty("--period",String([6,4.8,3.6,2.6,1.8][rgb.speed]??3.6)+"s");
     board.style.setProperty("--intensity",String(.30+Math.min(4,rgb.bright)*.17));
     board.style.setProperty("--paint","#"+rgb.rgb.toString(16).padStart(6,"0"));
-    const toggle=document.createElement("button");
+    const toggle=previous??document.createElement("button");
     toggle.type="button";toggle.dataset.motion="";
     const refresh=()=>{
         const paused=board.dataset.paused==="true"||
@@ -664,7 +722,7 @@ function setPreviewMotion(board,legend,rgb,copyOnly,editor){
         legend.title="Simulação visual do efeito. O ritmo e as cores podem variar no teclado.";
     };
     toggle.onclick=()=>{board.dataset.paused=String(board.dataset.paused!=="true");refresh()};
-    refresh();legend.after(toggle);
+    refresh();if(!previous)legend.after(toggle);
 }
 export function previewX98Effect(board,legend,settings){
     const lighting=safeLighting(settings);
@@ -687,35 +745,15 @@ function drawBoard(board, legend, entry, index, copyOnly=false, editor=false) {
     legend.textContent = (cached ? "RGB do slot · " : rgb ? "Cópia do PC · " : "") + effect;
     legend.style.setProperty("--swatch", accent);
     legend.title = "Prévia estática das últimas cores salvas. O brilho e as animações podem variar no teclado.";
-    let svg = '<svg class="x98-board" role="img" aria-label="Prévia do X98 HE" viewBox="0 0 844 275" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs><linearGradient id="x98cap" x2="0" y2="1"><stop stop-color="#42454b"/><stop offset="1" stop-color="#25272b"/></linearGradient></defs>' +
-        '<rect x="1" y="1" width="842" height="272" rx="13" fill="#0c0d0e" stroke="#484a4e"/>';
-    previewKeys.forEach((line, r) => {
-        let x = 12, column = 0;
-        const y = 11 + r * 41 + (r ? 8 : 0);
-        for (const token of line.split(" ")) {
-            if (/^\.\d/.test(token) || token === "1.2") { x += 40 * Number(token); continue; }
-            const [key, w=1, h=1] = token.split(":"), width = w*40-4, height = h*41-5;
-            const hid = keyRows[r][column++];
-            const value = picture.get(hid);
-            const color = picture.size ? value ? hex(value) : "#25272b" :
-                spectrum ? "hsl(" + Math.round(x/844*320) + " 90% 65%)" : accent;
-            const painted = value && picture.size;
-            const luminance = v => (v>>16)*.299 + (v>>8&255)*.587 + (v&255)*.114;
-            const legendColor = painted ? (luminance(value) > 142 ? "#151619" : "#ffffff") :
-                off || picture.size || !spectrum && luminance(rgb.rgb) < 138 ? "#e4e6eb" : color;
-            const axis=rgb?.option===2?y/275:rgb?.option===3?1-y/275:rgb?.option===1?1-x/844:x/844;
-            const phase=rgb?.type==="LightRaindrop"?((r*67+column*31+column*column*13)%101)/101:
-                rgb?.type==="LightSnake"?(r+(r%2?1-x/844:x/844))/6:
-                rgb?.type==="LightWave"||rgb?.type==="LightLineWave"?axis:0;
-            svg += '<g style="--phase:'+phase.toFixed(3)+'" transform="translate('+x+','+y+')">' +
-                '<rect y="1" width="'+width+'" height="'+height+'" rx="5" fill="'+(off?"#161618":color)+'" opacity=".82"/>' +
-                '<rect x=".5" width="'+(width-1)+'" height="'+(height-2)+'" rx="5" fill="'+(painted?color:"url(#x98cap)")+'" stroke="'+(off?"#55575c":color)+'" stroke-opacity=".55"/>' +
-                '<text x="'+width/2+'" y="'+(height/2+3)+'" text-anchor="middle" font-size="'+(key.length>3?10:13)+'" font-weight="600" fill="'+legendColor+'">'+(key==="Space"?"━━━━":key)+'</text></g>';
-            x += w*40;
-        }
+    paintPreview(board,"Prévia do X98 HE Star Black",(_code,hid,x,y,row,column)=>{
+        const value=picture.get(hid);
+        const color=picture.size ? hex(value??0) : spectrum ? "hsl("+Math.round(x/932*320)+" 90% 65%)" : accent;
+        const axis=rgb?.option===2?y/289:rgb?.option===3?1-y/289:rgb?.option===1?1-x/932:x/932;
+        const phase=rgb?.type==="LightRaindrop"?((row*67+column*31+column*column*13)%101)/101:
+            rgb?.type==="LightSnake"?(row+(row%2?1-x/932:x/932))/6:
+            rgb?.type==="LightWave"||rgb?.type==="LightLineWave"?axis:0;
+        return {color,phase,opacity:off||picture.size&&!value?0:.22+rgb.bright*.12};
     });
-    board.innerHTML = svg + "</svg>";
     setPreviewMotion(board,legend,rgb,!cached,editor);
 }
 
@@ -734,8 +772,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             <header>
                 <h1 id="x98-bank-title">Perfis do teclado</h1>
                 <div class="slot-actions">
-                    <button type="button" data-slot="button" data-variant="outline" data-my-shares><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18a5 5 0 0 1-.6-10A7 7 0 0 1 19 10a4 4 0 0 1-1 8M12 12v9m-3-3 3 3 3-3"/></svg>Minhas publicações</button>
-                    <button type="button" data-slot="button" data-variant="outline" data-all data-focus="backup" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>Backup</button>
+                    <button type="button" data-slot="button" data-variant="outline" data-all data-focus="backup" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>Cópias e histórico</button>
                 </div>
             </header>
             <div class="x98-bank">
@@ -744,7 +781,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     <div data-slot-list></div>
                     <div class="x98-shortcuts">
                         <button type="button" data-community data-focus="import" aria-expanded="false" aria-controls="x98-community-downloads"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/></svg>Importar</button>
-                        <button type="button" data-recover data-focus="history" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"/></svg>Histórico</button>
                     </div>
                 </nav>
                 <section class="x98-detail" aria-label="Perfil selecionado">
@@ -800,8 +836,13 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         </dialog>
         <dialog data-slot="alert-dialog-content" class="slot-confirm x98-profile-tool" data-recovery-dialog aria-labelledby="x98-recovery-title">
             <div class="x98-recovery-head">
-                <h2 id="x98-recovery-title">Backup dos perfis</h2>
+                <h2 id="x98-recovery-title">Cópias e histórico</h2>
                 <button type="button" data-close-recovery aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="slot-actions x98-tabs" role="group" aria-label="Cópias e histórico">
+                <button type="button" data-tab="copies">Arquivo de backup</button>
+                <button type="button" data-tab="history">Versões anteriores</button>
+                <button type="button" data-tab="archive">Arquivados</button>
             </div>
             <div data-backup-tools class="x98-backup-tools">
                 <p data-coverage></p>
@@ -815,10 +856,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     <span><strong>Restaurar de arquivo</strong><small>Verificar o arquivo antes de restaurar no PC.</small></span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 </button>
-            </div>
-            <div class="slot-actions x98-tabs" role="group" aria-label="Mostrar no histórico">
-                <button type="button" data-tab="history">Versões anteriores</button>
-                <button type="button" data-tab="archive">Arquivados</button>
             </div>
             <input type="search" data-search-archive name="searchArchive" aria-label="Pesquisar arquivados" placeholder="Buscar pelo nome do perfil…" autocomplete="off" maxlength="64" hidden>
             <p data-recovery-hint></p>
@@ -866,7 +903,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             button.setAttribute("aria-pressed", String(source === button.dataset.origin));
             button.disabled = busy;
         }
-        const label = local ? "Perfil baixado" : source === "arts" ? "Perfil publicado · X98 HE" : "Perfil favorito · X98 HE";
+        const label = local ? "Perfil neste PC" : source === "arts" ? "Perfil publicado · X98 HE" : "Perfil favorito · X98 HE";
         const emptyMessage = local ? "Nenhum perfil baixado neste PC." : source === "arts" ?
             "Nenhuma publicação compatível com o X98 HE." : "Nenhum favorito compatível com o X98 HE.";
         const message = signedOut ? "Entre na sua conta para ver " + (source === "arts" ? "suas publicações." : "seus favoritos.") :
@@ -874,7 +911,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         find("[data-import-status]").textContent = message;
         find("[data-import-status]").hidden = !message;
         find("[data-local-json]").hidden = !local;
-        find("[data-browse-profiles]").hidden = local || signedOut || loadingList || !!listError || !!downloads.length;
+        find("[data-browse-profiles]").hidden = loadingList;
         find("[data-import-login]").hidden = !signedOut;
         find("[data-import-retry]").hidden = !listError || signedOut || loadingList;
         find("[data-import-more]").hidden = signedOut || !moreProfiles || loadingList || !!listError;
@@ -1657,8 +1694,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             button.setAttribute("aria-pressed",String(button.dataset.tab === tab));
         }
         recoveryDialog.toggleAttribute("data-files",copies);
-        find("#x98-recovery-title").textContent=copies?"Backup dos perfis":"Histórico";
-        find(".x98-tabs").hidden=copies;
         find("[data-backup-tools]").hidden=!copies;
         find("[data-recovery-hint]").hidden=copies;
         find("[data-checkpoint]").hidden=tab!=="history"||!localStorage.getItem(checkpointKey);
@@ -1734,7 +1769,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         }
         if (!recoveryDialog.open) {
             recoveryDialog.showModal();
-            const first=copies?find("[data-backup-tools] button:enabled"):find('[data-tab="'+tab+'"]');
+            const first=find('[data-tab="'+tab+'"]');
             first?.focus();
         }
     }
@@ -1782,7 +1817,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     }
 
     find("[data-all]").onclick = () => showRecovery("copies");
-    find("[data-recover]").onclick = () => showRecovery("history");
     for (const tab of panel.querySelectorAll("[data-tab]")) tab.onclick = () => showRecovery(tab.dataset.tab);
     find("[data-close-recovery]").onclick = ()=>recoveryDialog.close();
     panel.addEventListener("x98-open-diagnostics",()=>{if(!busy)openDiagnostics()});
@@ -1855,7 +1889,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             if (offline && key === "save") return;
             const main = key === "save";
             const item = iconButton(key, label, action, disabled, index, main && primary, description, true);
-            if (main) actions.append(item);
+            if (main || key === "capture") actions.append(item);
             else if (key === "publish") actions.prepend(item);
             else {
                 const child = item.querySelector("button");
@@ -1868,7 +1902,8 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         const usb = keyboard()?.deviceType?.connect === "usb";
         const pending = entry.needsRestore && entry.profile;
         if(usb&&!offline){
-            addAction("capture","Salvar só no PC",()=>run(()=>capture(index,entry),"Copiando slot…"),busy||!ready);
+            addAction("capture","Salvar no PC",()=>run(()=>capture(index,entry),"Copiando slot…"),busy||!ready,false,
+                "Lê o slot ativo e guarda uma cópia local.");
         }
         if (usb) {
             addAction("save", pending ? "Aplicar no teclado" : "Salvar no teclado", () => run(
@@ -2029,7 +2064,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         title.replaceChildren();
         actions.replaceChildren();
         renderSlotName(title, index, entry);
-        find(".x98-caption").textContent = "Slot "+(index+1)+" · "+(!connected?"Sem conexão":inUse?"Em uso":"Prévia");
+        find(".x98-caption").textContent = "Slot "+(index+1)+" · "+(!connected?"Prévia offline":inUse?"Ativo no teclado":"Prévia · ativo no teclado: slot "+(active===null?"a confirmar":active+1));
         find("[data-copy-state]").textContent = entry.needsRestore ? "Cópia pronta para aplicar" :
             entry.profile ? "Cópia salva no PC" : "Sem cópia no PC";
         const editLight = find("[data-light]");
@@ -2063,13 +2098,11 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             actions.append(activate);
         }
         appendSlotActions(actions, index, entry);
-        find("[data-recover]").disabled = disabled;
         find("[data-local-json]").disabled = disabled;
         find("[data-import-login]").disabled = disabled;
         find("[data-import-retry]").disabled = disabled;
         communityToggle.disabled = busy || !ready;
         find("[data-browse-profiles]").disabled = busy;
-        find("[data-my-shares]").disabled = disabled;
         drawPickers();
 
         if (!catalog.length) find("[data-catalog-export]").hidden = true;
@@ -2079,7 +2112,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
 
     find("[data-cancel]").onclick = () => finish(false);
     find("[data-browse-profiles]").onclick = () => openCommunity("new");
-    find("[data-my-shares]").onclick = () => openCommunity("arts");
     find("[data-import-login]").onclick = () => {
         try { openX98Community("arts", {source, destination}); }
         catch (error) { status(error.message,true); }
@@ -2151,7 +2183,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             }
         }
     }
-    async function openDownloads(moveFocus, initial = "arts", targetSlot = selectedSlot) {
+    async function openDownloads(moveFocus, initial = app.currentUser ? "arts" : "local", targetSlot = selectedSlot) {
         community.hidden = false;
         communityToggle.setAttribute("aria-expanded", "true");
         destination = targetSlot;

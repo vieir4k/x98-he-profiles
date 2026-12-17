@@ -235,7 +235,9 @@ async function apply(mode) {
   assert.equal(label({profile:{}}), "Cópia no PC · Sem RGB");
   assert.equal(label({profile:before}), "Cópia no PC · Com RGB");
   assert.equal(label({profile:before,needsRestore:true}), "Pronto para gravar · Com RGB");
-  assert.equal(panel.match(/<button[^>]*data-my-shares/g)?.length, 1);
+  assert.equal(panel.match(/<button[^>]*data-origin="arts"/g)?.length, 1);
+  assert.doesNotMatch(panel, /data-my-shares/);
+  for (const tab of ["copies", "history", "archive"]) assert.ok(panel.includes(`data-tab="${tab}"`));
   assert.doesNotMatch(panel,/data-view-published/);
   const routeSource=patch.slice(patch.indexOf("let x98ProfileTarget,"),patch.indexOf("function selectX98Slot("));
   const ui={currentUser:{},currentHomePageIndex:4};
