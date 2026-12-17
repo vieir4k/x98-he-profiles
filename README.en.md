@@ -1,5 +1,7 @@
 # X98 HE Profiles
 
+[Local version 1.2.2 guide in Portuguese](docs/guia-1.2.2.md) · Public releases may differ.
+
 [Português](README.md) · [Changelog](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
 Independent modification for Attack Shark Driver v4 **3.1.12** on Windows, tested on the X98 HE with internal device ID **2964**. This project contains the patch installer, JavaScript, and CSS. Install the official driver separately.
@@ -22,26 +24,29 @@ To remove the patch, quit the driver, open the same `.exe`, and choose **Restaur
 
 - **Keyboard** groups mapping, magnetic switches, advanced keys and other settings. The report rate is in other settings. Fn and macro recording have separate workspaces.
 - **Lighting** has effects, per-key editing and saved work. The controls use the driver’s effect list and native color, speed and brightness settings. The shortcuts below the preview lead to magnetic switches, advanced keys and macros.
-- The selector next to the AI button, on the right of the title bar, shows the active slot and profile name. Click to switch slots or manage profiles. Each row has a primary action and a **⋯** menu. **Pronto para gravar** means the imported backup still needs to be written to the keyboard.
+- Use the top bar for quick switching or open **Gerenciar perfis**. In **Perfis**, select a position to preview it. **Em uso** marks the active slot.
 - **Settings** contains version information, updates, startup preferences and a confirmed factory reset. **Account** includes account information and password changes. Click outside the language menu or press Esc to dismiss it.
 
 ## Profiles and backups
 
-- **Keyboard slots** are the four onboard positions. **Activate** switches the onboard position. The **Active** state follows driver confirmation.
-- In **Perfis**, open **⋯ → Importar perfil** on the destination row and select a JSON file. Confirm replacement if needed. To write to the keyboard, activate the slot and choose **Salvar no teclado**. The **Backups** menu includes four-slot transfers and archive export.
-- **Remove backup** and replacing a backup keep the previous version in the exportable archive. The onboard configuration changes when you restore the backup to the keyboard.
-- **Salvar no teclado** writes the imported copy if marked **Pronto para gravar**, or the current app settings otherwise. Confirm the source and target before writing. The app keeps a local copy. Click the name to rename. **Backups → Copiar slot ativo para o PC** only saves to the PC. USB captures include the active RGB effect and applicable per-key layer. Other RGB layers, animations and Fn are excluded.
-- **Fn + F1–F4**. On first USB use of Windows Fn layer 1, the mod enables onboard profile switching if all four assignments match the original settings. Initial setup preserves custom bindings. The switch writes immediately without prompting. Turning it off restores the original actions. The app remembers the preference locally until a factory reset. Removing the app does not undo hardware writes.
-- While signed in, use **⋯ → Publicar na Comunidade** on a backed-up profile to share key mappings and magnetic settings. The driver asks for confirmation. RGB stays in the JSON backup.
-- In **Perfis → Importar da Comunidade**, select a local download and a destination slot. **Copiar para o slot** updates the copy in the app. **Salvar no teclado** writes it to the keyboard. The trash button only removes the local download after confirmation. Manage online posts under **Comunidade → Configurações do teclado → Meus compartilhamentos**.
+- The four slots have fixed positions. Select one and click **Ativar perfil** to switch. The static RGB preview uses saved colors. **Editar iluminação** opens the lighting editor for the active slot.
+- Choose the slot and open **Importar → Escolher arquivo**. Review changes before applying to the active USB slot. For another slot, prepare a local copy and use **Ativar perfil → Aplicar no teclado**. Four-slot packages are in **Backup**.
+- **Mais → Arquivar cópia** keeps other slots in place and preserves the keyboard settings. Select the destination before opening **Histórico → Arquivados** to recover an archived copy.
+- **Salvar no teclado** saves app settings to the active slot and keeps a local copy. **Aplicar no teclado** writes the pending copy. Click the profile title to rename. **Mais → Salvar só no PC** captures the profile locally, including the current effect and active RGB layer when available over USB. Other layers, animations and Fn are excluded.
+- **Fn + F1–F4**. Review the bindings in the Fn layer before confirming a change. The first connection preserves existing bindings. Turning off profile switching restores the original actions.
+- Keep the app open and the keyboard connected over USB to use separate RGB settings per slot. The four slots start with the current RGB on first use. Switching profiles reapplies the selected slot’s effect and active per-key lighting layer.
+- **Mais → Restaurar padrões do slot** resets the name, four layers, magnetic settings and lighting of the active USB slot. Without a matching factory reference, it uses the driver defaults and its first lighting preset, multicolor Wave. Other slots, Fn and polling rate are preserved. The reset in Settings affects the entire keyboard.
+- While signed in, use **Publicar** on a backup to share key mappings, magnetic settings, and any RGB included in the backup. The confirmation shows whether RGB is included.
+- **After reinstalling Windows**, install the driver and mod, connect the X98 HE via USB and sign in with the same account. Activate the destination slot in **Perfis** and choose **Minhas publicações → Usar no slot ativo**. Check the profile and slot, then confirm with **Aplicar no teclado**. A local copy is saved. Profiles without RGB preserve the current lighting. The post must still exist and may be visible to other users.
+- Download a profile via **Importar → Explorar a Comunidade**. In **Importar**, select a download and review its destination. The trash button only deletes the local download.
 
 Export backups before reinstalling Windows or clearing app data. The panel accepts v1/v2 individual profiles, v3 four-slot backups, and legacy v1/v2 collections of up to four profiles. Archived profiles export as `attack-shark-x98-he-catalog` v1. The patched panel uses Brazilian Portuguese labels.
 
 ### Compare, recover, and troubleshoot
 
-- Connect by **USB** and activate the target slot. Under **Profiles**, choose **⋯ → Comparar com o teclado** to compare a backup with the device, or choose **Salvar no teclado** to review the changes before confirming. The dialog lists changes by layer and key, plus RGB coverage.
-- The app checks the slot again and saves its previous contents before writing. **Backups → Histórico de recuperação** keeps up to three versions per slot on the PC. Activate the original slot and choose **Revisar e recuperar**. Recovery uses the same confirmation flow. The snapshot covers the active RGB effect when readable. Other lighting and Fn layers are outside its scope.
-- Open **Diagnóstico USB** in Profiles for the connection, firmware, last confirmed slot, and operation timings. **Ler slot ativo** retries the read. **Copiar diagnóstico** copies the report locally.
+- With the slot active over USB, use **Mais → Revisar cópia do PC**. Review differences, then cancel or choose **Aplicar no teclado**.
+- The app checks the slot again and saves its previous contents before writing. **Histórico** keeps up to three versions per slot on the PC. Activate the original slot and choose **Revisar e recuperar**. Recovery uses the same confirmation flow. The snapshot covers the active RGB effect when readable. Other lighting and Fn layers are outside its scope.
+- Open **Configurações → Teclado e perfis → Diagnóstico USB** for the connection, firmware, last confirmed slot, and operation timings. **Ler slot ativo** retries the read. **Copiar diagnóstico** copies the report locally.
 - Open **Teste rápido** next to **RT Stab** in the Magnetic Switches travel settings. Focus the test area to see the last key and press/release counts. This reports Windows keyboard events. It does not measure physical travel or latency.
 
 [Recovery preview](docs/images/priority-recovery.png) · [USB diagnostics](docs/images/priority-usb.png) · [Quick test](docs/images/priority-quick-test.png)
@@ -56,7 +61,7 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 
 In **Light Edit**, **Save Static Light Effect** stores the preview under **My Works**. Enter a name and press Enter or choose **Save**. [View the dialog](docs/images/save-effect.png).
 
-Under **Paint by game**, choose CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. The shortcuts paint the preview. Use **Write to Custom Layer** to send the result to the keyboard.
+Under **Paint by game**, choose CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. Choosing another game replaces the previous preset and preserves the other preview colors. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. Use **Write to Custom Layer** to send the result to the keyboard.
 
 ## Development
 

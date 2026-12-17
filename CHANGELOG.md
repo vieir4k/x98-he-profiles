@@ -1,5 +1,20 @@
 # Histórico de mudanças / Changelog
 
+## v1.3.0-rc.1
+
+- Candidata com restauração transacional do backup, comprovantes de aplicação por slot e recuperação de instalação interrompida.
+- Testes da Comunidade com respostas sanitizadas e instalação reprodutível para o Driver v4 3.1.12.
+- Recuperação do instalador no Windows PowerShell 5.1 quando a operação começa com arquivos ausentes, inclusive a partir de registros interrompidos de compilações anteriores.
+- Homologação física de leitura do ID 2964, mapeamentos dos quatro slots e ajustes HE/RGB do slot ativo.
+- Inicialização protegida em ambiente separado para homologação com o teclado conectado. Consulte [o roteiro P0](docs/p0/ESTADO-DA-HOMOLOGACAO.md).
+
+## v1.1.1
+
+- PT-BR — Um preset de jogo substitui o anterior no editor RGB e preserva a pintura manual. Desfazer e refazer mantêm esse comportamento.
+- EN — Switching game presets replaces the previous preset in the RGB editor while preserving manual colors. Undo and redo retain that behavior.
+- PT-BR — A Comunidade mantém a paginação visível durante a busca e permite tentar novamente quando o carregamento falha.
+- EN — Community pagination remains visible while a page loads, with a retry option if the request fails.
+
 ## v1.1.0
 
 - PT-BR — Instalador gráfico para Windows com opções para instalar, atualizar e restaurar o driver original. Download direto em Releases.

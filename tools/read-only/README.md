@@ -1,0 +1,22 @@
+# Homologação do desktop com captura somente leitura
+
+O coletor Win32 e o desktop usam transportes separados. A primeira captura exige o driver e o auxiliar fechados. Depois, a janela da cópia pode permanecer aberta durante uma nova captura, desde que seus processos estejam na caixa Sandboxie validada e o auxiliar esteja fechado. O intermediário entrega a captura ao cliente OEM local e recusa operações de escrita. A cópia retém o executável, o processo principal e os leitores do fabricante. O ponto de conexão com o auxiliar é substituído apenas na cópia.
+
+## Executar em bancada
+
+1. Rode `pwsh ./tools/read-only/Capture.ps1 -OutputPath <fixture>` para criar uma captura sintética. O coletor verifica o plano, os limites, os campos do relatório e as falhas simuladas. Execute também `node tests/read-only-desktop.cjs`.
+2. Use `node ./tools/read-only/stage.mjs <copia> <fixture>` com uma cópia descartável cujo nome termine em `x98-read-only-synthetic`. O script confere o SHA-256 do bundle antes de alterar sua integração. Rode a cópia no Sandboxie usando o lançador de homologação e habilite a verificação de ausência do auxiliar OEM. A janela sinaliza que os dados são simulados.
+3. Para a captura autorizada, feche o driver e o auxiliar e execute `pwsh ./tools/read-only/Capture.ps1 -ReadPhysical -OutputPath <captura-privada>`. O coletor exige a coleção do X98 HE 3151:5029 V502, confirma identidade 2964, recusa eco e divergências e confere o slot ativo em três pontos. O plano completo tem 319 consultas fixas, cada uma construída pelo próprio coletor. O Windows transporta uma pergunta por `HidD_SetFeature` e devolve a resposta por `HidD_GetFeature`. [API HID do Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/hidsdi/nf-hidsdi-hidd_setfeature)
+4. Prepare uma segunda cópia `x98-read-only-physical` com a captura. Ao iniciá-la sob bloqueio, confira o arquivo virtualizado `resources/app/x98-read-only-evidence.json`. Ele registra a identidade, as matrizes dos quatro slots, atuação, soltura, Rapid Trigger e parâmetros RGB do slot ativo. O registro mostra o identificador do renderer, a revisão lida e as solicitações recusadas pelo intermediário.
+
+5. Com essa janela aberta, execute a captura autorizada no PowerShell fora da caixa. Informe o registro da sonda que confirmou as 48 recusas, a lista de interfaces verificada naquela sessão e um arquivo de saída privado novo:
+
+   ```powershell
+   ./tools/read-only/Refresh.ps1 -Copy <copia> -BlockEvidence <evidencia> -InterfaceList <interfaces> -OutputPath <captura-nova>
+   ```
+
+   O coletor verifica as regras do Sandboxie, as interfaces atuais e os processos da cópia antes de abrir o teclado. Durante as 319 consultas fixas ele revalida o isolamento do desktop e a ausência do auxiliar. O publicador entrega o arquivo completo de uma vez. A interface detecta a nova revisão e reconfere os dados sem reiniciar. **Verificar nova captura** consulta o arquivo local e não chama HID. O botão e o monitor usam a mesma leitura do arquivo.
+
+O parâmetro `-CompleteSnapCapture` aceita a captura de bancada anterior com 315 consultas e adiciona a tabela Snap Tap em um lote fixo de 13 consultas. Ele verifica novamente identidade, slot e páginas de modo antes de unir os dados. O plano completo já inclui essa tabela.
+
+A captura fica no PC fora do Git. As respostas incluem os mapeamentos dos quatro slots, atuação e Rapid Trigger do slot ativo, modos magnéticos e o efeito e parâmetros básicos de RGB. Cores por tecla, conteúdo de macros, Fn e configurações magnéticas dos demais slots ficam fora do plano. A atualização automática da janela acompanha as capturas publicadas no PC. Cada leitura física requer a execução do coletor autorizado.

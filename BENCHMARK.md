@@ -1,5 +1,9 @@
 # Benchmark da jornada / User journey benchmark
 
+[**Layout, perfis e backups · 1.2.2**](docs/benchmark/layout-1.2.2.md) compara dez ferramentas, mapeia as ações e separa o que foi implementado das próximas prioridades.
+
+[**Perfis e recuperação após formatar o PC · 1.1.6**](docs/benchmark/perfis-1.1.6.md) compara Keychron Launcher, Corsair iCUE e Wootility e documenta a importação da Comunidade para o slot ativo.
+
 [**Benchmark completo de produto**](docs/benchmark/completo.md) reúne as referências de nove ferramentas ou famílias, oito etapas da jornada e vinte propostas priorizadas.
 
 [Revisão atual em português](#revisão-de-dezembro-de-2026) · [Current review in English](#december-2026-update) · [Revisão anterior](#comparativo-anterior--previous-review)

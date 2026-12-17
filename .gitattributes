@@ -1,0 +1,7 @@
+/Instalar-Perfis.ps1 text eol=crlf
+/Driver-Transaction.ps1 text eol=crlf
+/Release.psd1 text eol=crlf
+/perfis.mjs text eol=crlf
+/interface.css text eol=crlf
+/setup/*.cs text eol=lf
+/setup/*.manifest text eol=lf

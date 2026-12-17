@@ -1,0 +1,39 @@
+name: X98 HE checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run JavaScript suites
+        shell: pwsh
+        run: |
+          foreach ($test in Get-ChildItem tests -Filter '*.cjs') {
+            node $test.FullName
+            if ($LASTEXITCODE) { throw "Failed test $($test.Name)" }
+          }
+      - name: Exercise rollback with synthetic files
+        shell: pwsh
+        run: ./tests/driver-transaction.ps1
+      - name: Exercise rollback with the PowerShell used by Setup
+        shell: powershell
+        run: ./tests/driver-transaction.ps1
+      - name: Verify the read-only HID plan with synthetic replies
+        shell: pwsh
+        run: ./tools/read-only/Capture.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'x98-read-only-fixture.json')
+      - name: Compare two candidate builds
+        shell: pwsh
+        run: |
+          $a = Join-Path $env:RUNNER_TEMP 'x98-first.exe'
+          $b = Join-Path $env:RUNNER_TEMP 'x98-second.exe'
+          ./setup/Build-Setup.ps1 -OutputPath $a
+          ./setup/Build-Setup.ps1 -OutputPath $b
+          if ((Get-FileHash $a).Hash -ne (Get-FileHash $b).Hash) { throw 'Different candidate builds' }

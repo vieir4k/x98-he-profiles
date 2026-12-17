@@ -1,5 +1,7 @@
 # X98 HE Profiles
 
+[Guia da versão local 1.2.2](docs/guia-1.2.2.md) · A versão publicada pode ser diferente.
+
 [English](README.en.md) · [Histórico de mudanças](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
 Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, testada no X98 HE com ID interno **2964**. O projeto contém o instalador da modificação, JavaScript e CSS. Use a instalação oficial do fabricante como base.
@@ -22,26 +24,29 @@ Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **
 
 - **Teclado** reúne Mapeamento, Switches magnéticos, Teclas avançadas e Outros ajustes. A taxa de comunicação fica em Outros ajustes. As teclas Fn e a gravação de macros mantêm áreas próprias.
 - **Iluminação** reúne Efeitos, Editar RGB e Meus trabalhos. Selecione um efeito à esquerda. A prévia à direita usa as cores do teclado. Os botões abaixo abrem os ajustes de switches, teclas avançadas e macros.
-- O seletor à direita da barra superior, ao lado da IA, mostra o slot ativo e o nome do perfil. Clique nele para trocar de slot ou abrir **Gerenciar perfis**. Em **Perfis**, cada linha mostra a ação principal. O menu **⋯** reúne as demais ações do slot. **Pronto para gravar** indica que a cópia ainda precisa ser gravada.
+- O seletor da barra superior permite trocar rapidamente de perfil ou abrir **Gerenciar perfis**. Em **Perfis**, selecione uma posição para conferir a prévia. **Em uso** identifica o perfil ativo.
 - **Configurações** reúne versões, atualizações, inicialização e restauração de fábrica. Restaurar pede confirmação. **Conta** reúne dados de cadastro e troca de senha. O menu de idioma fecha com Esc ou ao clicar fora.
 
 ## Perfis e backups
 
-- **Slots do teclado** são as quatro posições físicas. **Ativar** alterna a posição em uso. O selo **Ativo** acompanha a confirmação do driver.
-- Em **Perfis**, abra **⋯ → Importar perfil** no slot de destino e escolha o JSON. Confirme a substituição se houver uma cópia. Para gravar os ajustes no teclado, ative o slot e use **Salvar no teclado**. O menu **Backups** reúne a importação e exportação dos quatro slots e a exportação de perfis arquivados.
-- **Remover backup** e a substituição de um backup preservam a versão anterior nos perfis arquivados, disponíveis para exportação. A configuração gravada no teclado só muda ao aplicar um backup.
-- **Salvar no teclado** grava a cópia importada quando o slot indica **Pronto para gravar**. Nos demais slots, grava os ajustes atuais do app. Confira a origem e o destino antes de confirmar. Uma cópia fica no PC. Clique no nome para renomear. Para guardar apenas uma cópia local, use **Backups → Copiar slot ativo para o PC**. A captura por USB inclui o efeito atual e a pintura da camada ativa quando disponível. Outras camadas RGB, animações e Fn ficam fora do arquivo.
-- **Fn + F1–F4**. A modificação ativa a troca de perfis no primeiro uso por USB da camada Fn 1 do Windows se os quatro atalhos corresponderem aos valores originais. Configurações personalizadas são preservadas nessa verificação. Em **Camada Fn**, o interruptor grava diretamente sem confirmação. Ao desligar, as quatro funções originais voltam. O app guarda sua escolha localmente até uma restauração de fábrica. Remover o app não desfaz as gravações no teclado.
-- Com a conta conectada, use **⋯ → Publicar na Comunidade** na linha de um backup para compartilhar mapeamentos e ajustes magnéticos. O app pede confirmação da publicação. O RGB fica no backup JSON.
-- Em **Perfis → Importar da Comunidade**, escolha um download local e um slot. Use **Copiar para o slot** para atualizar a cópia no app e **Salvar no teclado** para gravá-la. A lixeira ao lado do download só exclui a cópia baixada no PC, após confirmação. Gerencie publicações online em **Comunidade → Configurações do teclado → Meus compartilhamentos**.
+- Os quatro slots são posições fixas. Selecione um e clique em **Ativar perfil** para trocar. A prévia RGB usa as cores salvas e simula seis efeitos com opção de pausa. Os demais aparecem como imagem estática. No perfil ativo, **Editar iluminação** abre o editor do driver.
+- Escolha o slot e abra **Importar → Escolher arquivo**. No slot ativo por USB, confira as diferenças antes de aplicar. Em outro slot, prepare a cópia no PC e use **Ativar perfil → Aplicar no teclado**. Os pacotes dos quatro slots ficam em **Backup**.
+- **Mais → Arquivar cópia** preserva as posições e os dados do teclado. Selecione o destino antes de abrir **Histórico → Arquivados** para recuperar uma cópia.
+- **Salvar no teclado** grava os ajustes do app no slot ativo e guarda uma cópia local. **Aplicar no teclado** grava a cópia pendente. Para renomear, clique no título do perfil. **Mais → Salvar só no PC** captura o perfil sem regravá-lo. Por USB, inclui o efeito e a pintura da camada ativa quando disponíveis. Outras camadas RGB, animações e Fn ficam fora do arquivo.
+- **Fn + F1–F4**. Consulte as atribuições em **Camada Fn** e confirme a alteração. O primeiro uso mantém a configuração do usuário. Desligar a troca de perfis restaura as quatro funções originais.
+- Com o app aberto e o teclado conectado por USB, cada slot guarda o efeito RGB e a pintura da camada ativa. No primeiro uso, os quatro slots partem do RGB atual. Ao trocar de perfil, o app aplica os ajustes do slot escolhido.
+- **Mais → Restaurar padrões do slot** restaura o nome, as quatro camadas, os ajustes magnéticos e a iluminação do slot ativo por USB. Sem uma referência de fábrica compatível, o painel usa os padrões do driver e o primeiro efeito, Onda multicolorida. Os demais slots, Fn e a taxa USB são preservados. O reset em Configurações afeta todo o teclado.
+- Com a conta conectada, use **Publicar** no perfil selecionado para compartilhar os mapeamentos, ajustes magnéticos e o RGB presente no backup. A confirmação informa se o backup inclui RGB.
+- **Recuperar após formatar o PC**. Instale o driver com a modificação, conecte o X98 HE por USB e entre na mesma conta. Em **Perfis**, ative o slot de destino. Abra **Minhas publicações → Usar no slot ativo**, confira os nomes e o número do slot e confirme em **Aplicar no teclado**. O app também salva uma cópia local. Uma publicação sem RGB preserva a iluminação. O perfil precisa continuar disponível na Comunidade, onde publicações podem ser vistas por outras pessoas.
+- Em **Importar → Explorar a Comunidade**, baixe um perfil. Em **Importar**, selecione o download e confira o destino. A lixeira remove apenas o download do PC.
 
 Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita perfis individuais v1/v2 e backups de quatro slots v3, além de backups legados v1/v2 com até quatro perfis. A exportação de arquivados usa o formato `attack-shark-x98-he-catalog` v1.
 
 ### Comparar, recuperar e diagnosticar
 
-- Com o teclado conectado por **USB**, ative o slot. Abra **⋯ → Comparar com o teclado** para revisar a cópia local ou **Salvar no teclado** para ver a comparação antes de confirmar. Expanda **Mapeamentos por camada** e **Ajustes magnéticos** para ver os valores. O app indica se o RGB está fora do backup, desligado ou indisponível na leitura.
-- Ao confirmar, o app relê o slot e guarda a versão anterior antes de escrever. **Backups → Histórico de recuperação** mantém até três versões por slot no PC. Ative o slot original, escolha **Revisar e recuperar** e confira a comparação. O histórico segue a mesma confirmação de gravação. Fn e outras camadas RGB ficam fora dessa cópia.
-- **Perfis → Diagnóstico USB** mostra firmware, conexão, último slot confirmado, etapa e tempo das operações da sessão. **Ler slot ativo** é uma leitura com o teclado conectado. **Copiar diagnóstico** copia o texto para a área de transferência. Se uma gravação expirar ou tiver resultado parcial, confira o slot com uma nova leitura antes de repetir.
+- Ative o slot por USB. Abra **Mais → Revisar cópia do PC** para revisar as diferenças. Cancele para sair ou confirme em **Aplicar no teclado**.
+- Ao confirmar, o app relê o slot e guarda a versão anterior antes de escrever. **Histórico** mantém até três versões por slot no PC. Ative o slot original, escolha **Revisar e recuperar** e confira a comparação. O histórico segue a mesma confirmação de gravação. Fn e outras camadas RGB ficam fora dessa cópia.
+- **Configurações → Teclado e perfis → Diagnóstico USB** mostra firmware, conexão, último slot confirmado, etapa e tempo das operações da sessão. **Ler slot ativo** é uma leitura com o teclado conectado. **Copiar diagnóstico** copia o texto para a área de transferência. Se uma gravação expirar ou tiver resultado parcial, confira o slot com uma nova leitura antes de repetir.
 - Em **Teclado → Switches magnéticos → Curso das teclas**, abra **Teste rápido** ao lado de **RT Stab**. Com a área em foco, pressione as teclas para ver a última tecla e as contagens de pressão e soltura. O teste registra os eventos que chegam ao app. A medição física do curso e da latência exige outro método.
 
 [Comparação de recuperação](docs/images/priority-recovery.png) · [Diagnóstico USB](docs/images/priority-usb.png) · [Teste rápido](docs/images/priority-quick-test.png)
@@ -56,7 +61,7 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 
 Em Editar RGB, **Salvar efeito estático** guarda a prévia em **Meus trabalhos**. Digite um nome e pressione Enter ou escolha **Salvar**. [Ver diálogo](docs/images/save-effect.png).
 
-Em **Pintar por jogo**, escolha CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Os atalhos pintam a prévia. Use **Gravar na camada** para enviar o resultado ao teclado.
+Em **Pintar por jogo**, escolha CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. Ao escolher outro jogo, o app substitui o preset anterior e preserva as demais cores da prévia. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Use **Gravar na camada** para enviar o resultado ao teclado.
 
 ## Desenvolvimento
 

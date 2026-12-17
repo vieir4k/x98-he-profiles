@@ -76,7 +76,10 @@ async function apply(mode) {
 }
 (async () => {
   await api.processX98FnPreset(driver);
-  assert.equal(writes, 4);
+  assert.equal(writes, 0);
+  assert.equal(memory.get(api.x98FnPreference), "off");
+  await apply("profiles");
+  assert.equal(writes,4);
   assert.equal(memory.get(api.x98FnPreference), "on");
   await api.processX98FnPreset(driver);
   assert.equal(writes, 4);
@@ -102,30 +105,37 @@ async function apply(mode) {
     [8, 0, 4, 0, 8, 0, 4, 1, 8, 0, 4, 2, 8, 0, 4, 3],
   );
   console.log(
-    "PASS Fn default, single activation, disabled persisted, custom preserved, rollback, manual profile mode",
+    "PASS Fn opt-in, single activation, disabled persisted, custom preserved, rollback, manual profile mode",
   );
   const source =
     panel.slice(
       panel.indexOf("const deviceId"),
       panel.indexOf("function importData("),
     ) +
+    panel.slice(panel.indexOf("function canonical"),panel.indexOf("function addToCatalog(")) +
     panel.slice(panel.indexOf("const magneticFields"),panel.indexOf("export function activateSlot(")) +
     panel.slice(panel.indexOf("function catalogProfile"),panel.indexOf("function readCatalog")) +
     "const stopped=false,indexes=[0,1,2,3];" +
     panel.slice(
       panel.indexOf("    function assertActive"),
-      panel.indexOf('    find("[data-capture]").onclick'),
+      panel.indexOf('    const recoveryDialog = find("[data-recovery-dialog]")'),
     );
+  let confirmation;
   let saved = null,
     deny = true,
     output = [],
     change = false;
+  const mockLight={type:"LightOff",bright:1,speed:3,rgb:0,dazzle:false,option:1};
+  const initialKeys=[{original:4,type:"ConfigNormal",value:4}];
+  let hardware={value:initialKeys,configValuesForAllSonProfiles:[initialKeys,[],[],[]],
+    magnetismModes:[{original:4,index:0,travel:2}]};
   const profileApi = Function(
     "app",
     "localStorage",
     "requestX98Lighting",
     "requestX98Snapshot",
     "requestX98Restore",
+    "readX98ConfiguredRate",
     "save",
     "ask",
     "status",
@@ -138,23 +148,20 @@ async function apply(mode) {
     localStorage,
     async (_, i, rgb) => {
       if (rgb) output.push("rgb");
-      return {
-        type: "LightOff",
-        bright: 1,
-        speed: 3,
-        rgb: 0,
-        dazzle: false,
-        option: 1,
-      };
+      return mockLight;
     },
-    async () => ({
-      value:[{original:4,type:"ConfigNormal",value:4}],
-      configValuesForAllSonProfiles:[[{original:4,type:"ConfigNormal",value:4}],[],[],[]],
-      magnetismModes:[{original:4,index:0,travel:2}]
-    }),
-    async () => output.push("keys"),
+    async () => structuredClone(hardware),
+    async (_,i,profile,progress,expect) => {
+      const layers=[profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)];
+      await expect({layers});
+      assert.equal(profile.reportRate,undefined,"unconfirmed rate must be omitted from the write plan");
+      output.push("keys");
+      hardware={...hardware,value:layers[0],configValuesForAllSonProfiles:layers};
+    },
+    () => undefined,
     (i, p) => (saved = p),
-    async () => {
+    async (...args) => {
+      confirmation = args;
       if (change) device.KB改键设置.当前按键层 = 1;
       return !deny;
     },
@@ -167,7 +174,7 @@ async function apply(mode) {
     configs: [2, 0, 3, 1].map((i) => ({
       profile: 0,
       sonProfile: i,
-      configs: [{ id: i }],
+      configs: [{ id:i,original:4,type:"ConfigNormal",value:4+i }],
     })),
     fnConfigs: [],
     磁轴: [],
@@ -176,7 +183,15 @@ async function apply(mode) {
   const entry = { name: "Exemplo" };
   await profileApi.storeOnDevice(0, entry, null);
   assert.equal(saved, null);
+  assert.match(confirmation[0], /ajustes do app/);
+  assert.equal(confirmation[2], 'Salvar “Exemplo” no slot 1?');
+  assert.equal(confirmation[3].rgbChanged, false);
   assert.equal(output.length, 0);
+  assert.equal(profileApi.readRecovery().length,0);
+  const expectsRate={name:"Exemplo",value:initialKeys,magnetismModes:[],configValuesForAllSonProfiles:[initialKeys,[],[],[]],reportRate:8000};
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.match(confirmation[1].at(-1),/taxa atual está sem confirmação/);
+  assert.equal(output.length,0);
   assert.equal(profileApi.readRecovery().length,0);
   deny = false;
   await profileApi.storeOnDevice(0, entry, null);
@@ -189,11 +204,14 @@ async function apply(mode) {
   output = [];
   await profileApi.storeOnDevice(0, entry, saved.profile);
   assert.deepEqual(output, ["keys", "rgb"]);
+  assert.match(confirmation[0], /cópia do PC/);
   assert.equal(saved.needsRestore, false);
   const before = profileApi.readRecovery()[0].profile;
   const after = {...before, value:[{original:4,type:"ConfigNormal",value:5}],
     lighting:undefined, magnetismModes:[{original:4,index:0,travel:1}]};
   const comparison = profileApi.compareProfiles(before,after);
+  assert.equal(comparison.rgbChanged,true);
+  assert.equal(profileApi.compareProfiles(before,{...before,lighting:{...before.lighting,bright:2}}).rgbChanged,true);
   assert.equal(comparison.mapping.length,1);
   assert.equal(comparison.magnetic.length,1);
   assert.match(comparison.rgb,/não inclui RGB/);
@@ -203,12 +221,42 @@ async function apply(mode) {
   }),[]);
   assert.deepEqual(archive.map(item=>item.profile.magnetismModes[0].travel),[4,3,2]);
   output = [];
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.deepEqual(output,["keys"]);
+  assert.equal(expectsRate.reportRate,8000,"keep the legacy backup intact");
+  assert.equal(saved.profile.reportRate,undefined);
+  output = [];
   change = true;
   await assert.rejects(profileApi.storeOnDevice(0, entry, saved.profile));
   assert.deepEqual(output, []);
-  console.log(
-    "PASS profile cancel, current, layer order, imported+RGB, slot change",
-  );
+  const labelSource = panel.slice(panel.indexOf("function slotBackupLabel"), panel.indexOf("export function mountProfiles"));
+  const label = Function(labelSource + "; return slotBackupLabel")();
+  assert.equal(label({}), "Sem cópia no PC");
+  assert.equal(label({profile:{}}), "Cópia no PC · Sem RGB");
+  assert.equal(label({profile:before}), "Cópia no PC · Com RGB");
+  assert.equal(label({profile:before,needsRestore:true}), "Pronto para gravar · Com RGB");
+  assert.equal(panel.match(/<button[^>]*data-my-shares/g)?.length, 1);
+  assert.doesNotMatch(panel,/data-view-published/);
+  const routeSource=patch.slice(patch.indexOf("let x98ProfileTarget,"),patch.indexOf("function selectX98Slot("));
+  const ui={currentUser:{},currentHomePageIndex:4};
+  const routing=Function("v",routeSource+`
+    x98LocalPageIndex=4; x98CommunityPageIndex=5;
+    return {openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,
+      downloadsRequested:()=>x98ProfileDownloads};
+  `)(ui);
+  routing.openX98Community("new");
+  assert.equal(ui.currentHomePageIndex,5);
+  assert.equal(routing.readX98CommunityView(),"new");
+  routing.clearX98CommunityView("new");
+  assert.equal(routing.readX98CommunityView(),undefined);
+  routing.openX98Community("arts");
+  assert.equal(routing.readX98CommunityView(),"arts");
+  routing.openX98ProfileDownloads();
+  assert.equal(ui.currentHomePageIndex,4);
+  assert.equal(routing.downloadsRequested(),true);
+  ui.currentUser=null;
+  assert.throws(()=>routing.openX98Community("arts"),/Entre na sua conta/);
+  console.log("PASS profile writes, RGB import, slot changes and Community navigation");
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;
