@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - x98/p1-homologacao
+      - x98/1.3.0-preparacao
   workflow_dispatch:
 permissions:
   contents: read
