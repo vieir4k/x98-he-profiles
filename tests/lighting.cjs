@@ -71,7 +71,7 @@ async function verifySlotLighting() {
         light:{ lightType:effect.type }, KB改键设置:{ 当前按键层:0 },
         恢复默认状态事件:'none_调用结束', 读取设备状态事件:'none_调用结束'
     };
-    let physicalSlot = 0, actual = effect, picture = color(0xff0000), rejected = false;
+    let physicalSlot = 0, actual = effect, picture = color(0xff0000), rejected = false, writes = 0;
     const storage = new Map(), events = new Map(), errors = [];
     const app = { getCurrentDevice:() => device };
     const window = {
@@ -90,7 +90,7 @@ async function verifySlotLighting() {
     const api = Function('v', 'window', 'localStorage', 'CustomEvent', 'xe', `
         const x98LightingRequests=new WeakMap(),x98SnapshotRequests=new WeakMap(),x98RestoreRequests=new WeakMap();
         ${source}
-        return { trackX98Reset, notifyX98Profile, syncX98SlotLighting, rememberX98SlotLighting, readX98SlotLighting, requestX98Lighting, processX98Lighting };
+        return { trackX98Reset, notifyX98Profile, syncX98SlotLighting, rememberX98SlotLighting, readX98SlotLighting, requestX98Lighting, processX98Lighting, applyX98LightEffect };
     `)(app, window, localStorage, CustomEvent, { error:message => errors.push(message) });
     const driver = {
         dj:device, prevLight:effect,
@@ -105,8 +105,8 @@ async function verifySlotLighting() {
                 for (let packet = 0; packet < 6; packet++) await this.commonMsg([8]);
                 return picture;
             },
-            setLightPic:async values => { picture = values; return true; },
-            setLightSetting:async value => { if (rejected) return false; actual = value; return true; }
+            setLightPic:async values => { writes++; picture = values; return true; },
+            setLightSetting:async value => { writes++; if (rejected) return false; actual = value; return true; }
         }
     };
     async function switchTo(index) {
@@ -122,6 +122,12 @@ async function verifySlotLighting() {
 
     await switchTo(0);
     assert.ok(api.readX98SlotLighting().every(slot => slot.picture[0].rgb === 0xff0000));
+    const writesBeforeRefresh = writes;
+    picture = color(0x09c389);
+    const refreshed = await setLighting(0);
+    assert.deepEqual(refreshed.picture, color(0x09c389));
+    assert.deepEqual(api.readX98SlotLighting()[0].picture, color(0xff0000));
+    assert.equal(writes, writesBeforeRefresh);
     await switchTo(1);
     picture = color(0x0000ff);
     await api.rememberX98SlotLighting(driver, 1);
@@ -133,16 +139,29 @@ async function verifySlotLighting() {
     const off = { ...effect, type:'LightOff' };
     physicalSlot = 0;
     await assert.rejects(setLighting(1, off), /slot ativo mudou/);
+    await assert.rejects(setLighting(1), /slot ativo mudou/);
     physicalSlot = 1;
     rejected = true;
     await assert.rejects(setLighting(1, off), /recusou/);
     assert.deepEqual(api.readX98SlotLighting()[1].picture, color(0x0000ff));
     rejected = false;
-    await setLighting(1, off);
+    const draft={亮度_value:4,速度_value:2,color_value:0,color_type:"单色",option_value:0};
+    window.x98Preview={transport:"snapshot-only"};
+    await assert.rejects(api.applyX98LightEffect(device,"LightOff",draft), /indisponível/);
+    assert.equal(await api.processX98Lighting(driver),false);
+    delete window.x98Preview;
+    const applyOff=api.applyX98LightEffect(device,"LightOff",draft);
+    await api.processX98Lighting(driver);
+    assert.equal(await applyOff,true);
     await switchTo(0);
     assert.equal(device.light.lightType, effect.type);
     await switchTo(1);
     assert.equal(device.light.lightType, 'LightOff');
+    picture=color(0x0000ff);
+    const applyCustom=api.applyX98LightEffect(device,"LightUserPicture",draft);
+    await api.processX98Lighting(driver);
+    assert.equal(await applyCustom,true);
+    assert.deepEqual(api.readX98SlotLighting()[1].picture,color(0x0000ff));
     assert.equal(errors.length, 0);
     window.dispatchEvent(new CustomEvent('attackshark-x98he-reset', { detail:device }));
     assert.deepEqual(api.readX98SlotLighting(), [null, null, null, null]);
@@ -179,10 +198,31 @@ async function verifyPublishedLighting() {
         app, transport, { encodeAndCompressConfig:JSON.stringify }, device.company, type => type, { config:'config' }
     );
     const lighting = { type:'LightUserPicture', picture:[{ hid:4, index:0, rgb:0xff0000 }] };
-    await publish({ name:'Perfil com RGB', lighting });
+    await publish({ name:'Perfil com RGB', lighting, fnLayers:[{fnSys:'win',profile:0,configs:[]}] });
     assert.deepEqual(uploaded.lighting, lighting);
+    assert.equal(uploaded.fnLayers, undefined);
     await publish({ name:'Perfil antigo' });
     assert.equal(uploaded.lighting, undefined);
+}
+
+async function verifyColorFills() {
+    const module = fs.readFileSync(path.join(__dirname, '..', 'perfis.mjs'), 'utf8');
+    const source = module.slice(module.indexOf('const previewGeometry ='), module.indexOf('const effectPreviews ='))
+        .replaceAll('export function','function');
+    const fill = Function(source + ';return x98MakeColorFill')();
+    const keys = { KeyA:{keyColor:0}, KeyS:{keyColor:0}, KeyD:{keyColor:0}, F12:{keyColor:0x221100} };
+    const horizontal = fill(['KeyD','KeyA','KeyS'],0x000000,0xffffff,'horizontal');
+    assert.deepEqual([...horizontal], [['KeyA',0],['KeyS',0x808080],['KeyD',0xffffff]]);
+    assert.deepEqual([...fill(['KeyA','F1'],0xff0000,0x112233,'vertical')], [['F1',0xff0000],['KeyA',0x112233]]);
+    assert.deepEqual([...fill(['KeyA','KeyS','KeyD'],1,2,'alternating')], [['KeyA',1],['KeyS',2],['KeyD',1]]);
+    assert.deepEqual([...fill(['KeyA','KeyS'],0x001100,0xffffff,'vertical')], [['KeyA',0x001100],['KeyS',0x001100]]);
+    const editor = {totalFrames:[{}],currentIndex:0,penColor:0x003322,addUndoList(){},
+        syncKeyboardColorsToCurrentFrame(){}};
+    await paint({codes:['KeyA','KeyS','KeyD'],keys,editor,isCurrent:()=>true,fill:horizontal});
+    assert.equal(keys.KeyA.keyColor,0);
+    assert.equal(keys.KeyS.keyColor,0x808080);
+    assert.equal(keys.KeyD.keyColor,0xffffff);
+    assert.equal(keys.F12.keyColor,0x221100);
 }
 
 function verifyLightingControls() {
@@ -240,6 +280,7 @@ function verifyLightingControls() {
     await verifyPresetReplacement();
     await verifySlotLighting();
     await verifyPublishedLighting();
+    await verifyColorFills();
     verifyLightingControls();
     console.log('PASS game presets, separate slot lighting, per-key restoration, reset, publication payload and lighting controls');
 })().catch(error => {

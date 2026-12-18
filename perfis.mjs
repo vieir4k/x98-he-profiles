@@ -1,4 +1,4 @@
-import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, readX98ConfiguredRate, readX98UsbIntervals, formatX98UsbIntervals, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop, x98MountStarBlack } from "./index.b078bf5f.js";
+import { createX98ProfileFeed, readX98CompatiblePage, listX98CommunityProfiles, readX98CommunityProfile, openX98LightingPage, readX98SlotLighting, mountX98Picker, readX98ConfiguredRate, readX98UsbIntervals, formatX98UsbIntervals, x98RateSummary, formatX98RateDiagnostics, perfilState as app, perfilRecords as records, perfilPaths as paths, decodeProfileX98Record, openX98Community, publishX98Profile, requestX98Lighting, requestX98Snapshot, requestX98Restore, selectX98Slot, x98KeyLabel, bindX98Backdrop, x98MountStarBlack, x98BindKeyFeedback, x98EngraveKey, x98KeycapOverlay, x98SpectrumHue } from "./index.b078bf5f.js";
 
 const deviceId = 2964;
 const maxFileSize = 8 * 1024 * 1024;
@@ -211,6 +211,23 @@ function safeLighting(value) {
     return { type, bright, speed, rgb, dazzle, option, picture };
 }
 
+function safeFnLayers(value) {
+    if (value == null) return undefined;
+    if (!arrayOfRecords(value, 16)) throw new Error("A cópia das camadas Fn é inválida.");
+    const layers = new Set();
+    const result = value.map(layer => {
+        const {fnSys, profile, configs} = layer;
+        const key = fnSys + ":" + profile;
+        if (!["win","mac"].includes(fnSys) || !Number.isInteger(profile) || profile < 0 || profile > 7 ||
+            layers.has(key) || !arrayOfRecords(configs, 102)) {
+            throw new Error("A cópia das camadas Fn é incompatível com o X98 HE.");
+        }
+        layers.add(key);
+        return {fnSys, profile, configs};
+    });
+    return result.length ? result : undefined;
+}
+
 function safeProfile(data, name) {
     if (!object(data) || Number(data.deviceType?.id) !== deviceId ||
         (data.fn != null && typeof data.fn !== "boolean")) {
@@ -239,7 +256,8 @@ function safeProfile(data, name) {
         value: mappings,
         configValuesForAllSonProfiles: layers,
         magnetismModes: magnetic,
-        lighting: safeLighting(data.lighting)
+        lighting: safeLighting(data.lighting),
+        fnLayers: safeFnLayers(data.fnLayers)
     };
 }
 
@@ -271,7 +289,9 @@ function importData(json, name, index) {
         return safeProfile(json.profile, name || undefined);
     }
     if (object(json) && Array.isArray(json.configs) && Array.isArray(json.磁轴)) {
-        return slotData(json, index, name || `Perfil ${index + 1}`);
+        const profile = slotData(json, index, name || `Perfil ${index + 1}`);
+        return safeProfile({...profile,fnLayers:json.fnConfigs?.filter(layer=>layer.sonProfile===0&&
+            ["win","mac"].includes(layer.fnSys))});
     }
     throw new Error("Selecione um perfil exportado por este painel ou o backup JSON antigo.");
 }
@@ -487,13 +507,22 @@ function download(data, name) {
 
 const profileEvent = "attackshark-x98he-profile-confirmed";
 const profileFailureEvent = "attackshark-x98he-profile-failed";
+const usbRateText = rate => rate > 0 ? new Intl.NumberFormat("pt-BR").format(rate) + " Hz" : "Sem registro";
 
 function describeBackup(profile) {
     const layers = [profile.value, ...profile.configValuesForAllSonProfiles.slice(1, 4)];
     const mappings = layers.reduce((count, layer) => count + layer.length, 0);
+    const fnLayers = layers.slice(1).filter(layer=>layer.length).length;
+    const macros=new Set(layers.flat().filter(record=>record.type==="ConfigMacro")
+        .map(record=>record.macroIndex??JSON.stringify(record.macro??[])));
     return [
         mappings ? `Teclas · ${mappings} registros de configuração` : "Teclas · sem registros de mapeamento",
+        fnLayers ? "Mapeamento do slot · "+fnLayers+(fnLayers===1?" camada adicional":" camadas adicionais") : "Mapeamento do slot · camada principal",
+        ...(profile.fnLayers ? ["Camada Fn · "+profile.fnLayers.length+(profile.fnLayers.length===1?
+            " configuração guardada na cópia":" configurações guardadas na cópia")] : []),
+        macros.size ? "Macros · "+macros.size+(macros.size===1?" vinculada":" vinculadas") : "Macros · sem vínculos neste perfil",
         profile.magnetismModes.length ? "Ajustes magnéticos · incluídos" : "Ajustes magnéticos · ausentes",
+        ...(profile.reportRate > 0 ? ["Taxa USB global salva · "+usbRateText(profile.reportRate)] : []),
         !profile.lighting ? "RGB · ausente" :
             profile.lighting.type === "LightOff" ? "RGB · desligado no backup" :
                 profile.lighting.picture ? "RGB · cores por tecla incluídas" : "RGB · efeito ativo incluído"
@@ -539,7 +568,9 @@ function compareProfiles(before, after) {
         sameValue(before.lighting,after.lighting) ? "RGB sem diferenças." :
         after.lighting.type === "LightOff" ? "O backup desliga a iluminação." : "O backup altera o efeito ou as cores.";
     const rgbChanged = !before.lighting || !after.lighting || !sameValue(before.lighting,after.lighting);
-    return {mapping,magnetic,rgb,rgbChanged,rateChanged:Boolean(after.reportRate && before.reportRate !== after.reportRate)};
+    const rateChange = after.reportRate > 0 && before.reportRate !== after.reportRate ?
+        {from:before.reportRate,to:after.reportRate} : null;
+    return {mapping,magnetic,rgb,rgbChanged,rateChange};
 }
 
 function readRecovery() {
@@ -640,86 +671,141 @@ const previewGeometry = [
     [["ControlLeft",1,240,48,40],["MetaLeft",55,240,48,40],["AltLeft",109,240,48,40],["Space",163,240,292,40],["AltRight",461,240,40,40],["Fn",507,240,40,40],["ControlRight",553,240,40,40],["ArrowLeft",607,240,40,40],["ArrowDown",653,240,40,40],["ArrowRight",699,240,40,40],["Numpad0",753,240,84,40],["NumpadDecimal",845,240,40,40]]
 ];
 
-const motionEffects = {
-    LightWave:"Onda", LightNeon:"Néon", LightBreath:"Respiração",
-    LightRaindrop:"Chuva", LightSnake:"Serpente", LightLineWave:"Onda linear"
+const rgbKeyLayout = previewGeometry.flat();
+
+export function x98RgbKeyLayout() {
+    return rgbKeyLayout;
+}
+
+export function x98MakeColorFill(codes, first, second, pattern) {
+    if (pattern === "solid") return new Map();
+    const selected = new Set(codes);
+    const keys = rgbKeyLayout.filter(([code]) => selected.has(code));
+    if (pattern === "alternating") {
+        return new Map(keys.map(([code], index) => [code, index % 2 ? second : first]));
+    }
+    const axis = pattern === "vertical" ? 2 : 1;
+    const points = keys.map(key => key[axis] + key[axis+2]/2);
+    const start = Math.min(...points), span = Math.max(...points) - start;
+    return new Map(keys.map(([code], index) => {
+        const position = span > 0 ? (points[index] - start)/span : 0;
+        const rgb = [16,8,0].reduce((value, shift) => {
+            const a = (first >> shift) & 255, b = (second >> shift) & 255;
+            return value | (Math.round(a + (b-a)*position) << shift);
+        },0);
+        return [code,rgb];
+    }));
+}
+
+const effectPreviews = {
+    LightWave: ["Onda", "wave", "motion"],
+    LightRipple: ["Ondulação", "radial", "motion"],
+    LightRaindrop: ["Gotas", "spark", "motion"],
+    LightSnake: ["Serpente", "snake", "motion"],
+    LightPressAction: ["Ao pressionar", "press", "reactive"],
+    LightConverage: ["Camadas", "layers", "motion"],
+    LightSineWave: ["Senoide", "sine", "motion"],
+    LightKaleidoscope: ["Caleidoscópio", "kaleidoscope", "motion"],
+    LightPressActionOff: ["Apagar ao pressionar", "press-off", "reactive"],
+    LightLineWave: ["Onda linear", "line", "motion"],
+    LightLaser: ["Laser", "laser", "motion"],
+    LightCircleWave: ["Onda circular", "orbit", "motion"],
+    LightDazzing: ["Cintilação", "dazzle", "motion"],
+    LightRainDown: ["Chuva", "rain", "motion"],
+    LightMeteor: ["Meteoro", "meteor", "motion"],
+    LightAlwaysOn: ["Fixo", null, "color"],
+    LightBreath: ["Respiração", "breath", "color"],
+    LightNeon: ["Néon", "neon", "color"],
+    LightUserPicture: ["Camada personalizada", null, "color"],
+    LightMusicFollow2: ["Música", "music", "external"],
+    LightScreenColor: ["Cores da tela", "screen", "external"],
+    LightOff: ["Desligado", null, "color"]
 };
+
+function effectPreview(type) {
+    return Object.hasOwn(effectPreviews, type) ? effectPreviews[type] : undefined;
+}
+
+export function x98LightingGroup(type) {
+    return effectPreview(type)?.[2] ?? "motion";
+}
+
+function effectPhase(pattern, x, y, row, column, variation) {
+    const across = x / 932, down = y / 289;
+    const radius = Math.min(1, Math.hypot(across - .5, down - .5) * 1.42);
+    const angle = (Math.atan2(down - .5, across - .5) / (Math.PI * 2) + 1) % 1;
+    const seed = ((row * 67 + column * 31 + column * column * 13) % 101) / 101;
+    switch (pattern) {
+        case "wave": return [across, 1 - across, down, 1 - down][variation] ?? across;
+        case "line": return variation ? 1 - across : across;
+        case "radial": return radius;
+        case "spark": case "dazzle": return seed;
+        case "snake": return variation ? angle : (row + (row % 2 ? 1 - across : across)) / 6;
+        case "layers": return Math.abs(down - .5) * 2;
+        case "sine": return (across + .18 * Math.sin(down * Math.PI * 2) + 1) % 1;
+        case "kaleidoscope": return ((variation ? 1 - radius : radius) + Math.abs(Math.sin(angle * Math.PI * 4)) * .35) % 1;
+        case "laser": return (across + down * .2) % 1;
+        case "orbit": return variation ? 1 - angle : angle;
+        case "rain": return (down + column * .17) % 1;
+        case "meteor": return (across * .85 + down * .4) % 1;
+        case "music": return (Math.abs(across - .5) + down * .3 + column * .13) % 1;
+        case "screen": return across * .75 + down * .25;
+        default: return 0;
+    }
+}
 const accentCaps = new Set(["Escape","Space","Enter","NumpadEnter","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 const boardLabels = previewKeys.map(row=>row.split(" ").filter(token=>!/^\.\d/.test(token)&&token!=="1.2").map(token=>token.split(":")[0]));
 
-function paintPreview(board, label, paint) {
+function paintPreview(board, label, paint, interactive=true) {
     let svg = '<svg class="x98-board x98-preview-board" role="img" aria-label="'+label+'" viewBox="-16 -16 964 322" xmlns="http://www.w3.org/2000/svg">' +
         '<rect class="x98-preview-shell" x="-13" y="-12" width="958" height="314" rx="19" fill="#252932"/>';
     previewGeometry.forEach((line,row) => line.forEach(([code,x,y,width,height],column) => {
         const {color,opacity,phase=0}=paint(code,keyRows[row][column],x,y,row,column);
         const key=boardLabels[row][column];
         const accent=accentCaps.has(code);
-        svg += '<g data-key="'+code+'" data-accent="'+accent+'" style="--phase:'+phase.toFixed(3)+'" transform="translate('+x+','+y+')">' +
-            '<rect class="x98-preview-ink" width="'+width+'" height="'+height+'" rx="5" fill="'+color+'" opacity="'+opacity+'"/>' +
+        svg += '<g data-key="'+code+'" data-accent="'+accent+'" style="--phase:'+phase.toFixed(3)+';--x98-led-color:'+color+'" transform="translate('+x+','+y+')">' +
+            '<rect class="x98-led-ink x98-preview-ink" width="'+width+'" height="'+height+'" rx="5" fill="'+color+'" opacity="'+opacity+'"/>' +
             '<rect class="x98-preview-cap" width="'+width+'" height="'+height+'" rx="5" fill="'+(accent?"#bd932c":"#363c48")+'" stroke="'+color+'"/>' +
             '<text x="'+width/2+'" y="'+(height/2+4)+'" text-anchor="middle" font-size="'+(key.length>3?11:14)+'">'+(key==="Space"?"—":key)+'</text></g>';
     }));
     board.innerHTML = svg + "</svg>";
-    x98MountStarBlack(board.firstElementChild);
+    const root=board.firstElementChild;
+    x98MountStarBlack(root);
+    const keys=[...previewBoardKeys(root).values()];
+    for(const key of keys)x98EngraveKey(key);
+    if(interactive)x98BindKeyFeedback(root,keys,false,true);
 }
 
-let activitySurfaceCount=0;
+function previewBoardKeys(root) {
+    const nodes=new Map(Array.from(root.querySelectorAll("[data-key]"),node=>[node.dataset.key,node]));
+    return new Map(previewGeometry.flat().map(([code,baseX,baseY,w,h])=>
+        [code,{code,node:nodes.get(code),x:0,y:0,w,h,baseX,baseY}]));
+}
 export function mountX98Activity(board) {
-    paintPreview(board, "Prévia reativa das teclas do X98 HE", (_code,_hid,x)=>{
-        const hue=Math.round(42+260*x/932);
-        return {color:"hsl("+hue+" 94% 65%)",opacity:0};
-    });
+    paintPreview(board, "Prévia reativa das teclas do X98 HE", (_code,_hid,x,y)=>({
+        color:"hsl("+x98SpectrumHue(x,y)+", 100%, 59%)",opacity:0
+    }),false);
     board.classList.add("x98-activity-board");
-    const keys=new Map(Array.from(board.querySelectorAll("[data-key]"),key=>[key.dataset.key,key]));
-    const geometry=new Map(previewGeometry.flat().map(([code,...bounds])=>[code,bounds]));
-    const ns="http://www.w3.org/2000/svg";
-    const surface=board.querySelector(".x98-star-black-surface");
-    if(surface)surface.id=`x98-activity-surface-${++activitySurfaceCount}`;
-    function mountKeycap(key,code){
-        if(!surface||key.querySelector(".x98-activity-keycap"))return;
-        const [x,y,width,height]=geometry.get(code);
-        const viewport=document.createElementNS(ns,"svg");
-        viewport.classList.add("x98-activity-keycap");
-        viewport.setAttribute("width",width);
-        viewport.setAttribute("height",height);
-        viewport.setAttribute("aria-hidden","true");
-        const shadow=document.createElementNS(ns,"rect");
-        shadow.setAttribute("width",width);
-        shadow.setAttribute("height",height);
-        shadow.setAttribute("fill","#111317");
-        const cap=document.createElementNS(ns,"use");
-        cap.setAttribute("href",`#${surface.id}`);
-        cap.setAttribute("x",-x);
-        cap.setAttribute("y",-y);
-        viewport.append(shadow,cap);
-        key.prepend(viewport);
-    }
-    let previous=new Set();
-    let lastUsage;
-    return ({pressed,reactive,usage,showHeat,actuation})=>{
+    const root=board.firstElementChild,keys=previewBoardKeys(root);
+    let previous=new Set(),previousCompleted=new Set();
+    return ({pressed,testing,actuation,completed})=>{
         const registered=new Set(pressed);
         const current=new Set([...registered,...(actuation?.keys()??[])]);
-        board.dataset.reactive=String(reactive);
-        board.dataset.usage=String(showHeat);
-        if(showHeat&&usage!==lastUsage){
-            const most=Math.max(1,...Object.values(usage));
-            for(const [code,key] of keys){
-                const count=usage[code]||0;
-                key.toggleAttribute("data-heat",count>0);
-                if(count)key.style.setProperty("--heat",String(.25+.64*count/most));
-            }
-            lastUsage=usage;
-        }
+        const nextCompleted=completed??new Set();
+        for(const code of previousCompleted)if(!nextCompleted.has(code))keys.get(code)?.node.removeAttribute("data-calibrated");
+        for(const code of nextCompleted)if(!previousCompleted.has(code))keys.get(code)?.node.setAttribute("data-calibrated","");
+        previousCompleted=nextCompleted;
+        board.dataset.testing=String(testing);
         for(const code of previous)if(!current.has(code)){
-            const key=keys.get(code);
+            const key=keys.get(code)?.node;
             key?.removeAttribute("data-down");
             key?.removeAttribute("data-actuated");
         }
         for(const code of current){
-            const key=keys.get(code),motion=actuation?.get(code);
+            const view=keys.get(code),key=view?.node,motion=actuation?.get(code);
             if(!key)continue;
             if(motion){
-                mountKeycap(key,code);
+                x98KeycapOverlay(root,view);
                 key.style.setProperty("--x98-key-depth",`${motion.keycap}px`);
             }else key.style.removeProperty("--x98-key-depth");
             key.setAttribute("data-down","");
@@ -729,72 +815,119 @@ export function mountX98Activity(board) {
     };
 }
 
-function setPreviewMotion(board,legend,rgb,copyOnly,editor){
-    const type=rgb?.type, name=motionEffects[type];
-    const row=legend.parentElement;
-    const previous=row.querySelector("[data-motion]");
+function setPreviewMotion(board,legend,rgb,copyOnly){
+    const type=rgb?.type, [name, pattern]=effectPreview(type)??[];
     board.removeAttribute("data-animation");
-    const source=editor?"Simulação":copyOnly?"Cópia do PC":"RGB do slot";
-    if(!name||!rgb.bright){
-        previous?.remove();
+    board.removeAttribute("data-spectrum");
+    board.removeAttribute("data-rgb-reactive");
+    board.onclick=null;
+    board.onkeydown=null;
+    board.removeAttribute("tabindex");
+    board.removeAttribute("aria-label");
+    const source=copyOnly?"Cópia do PC":"RGB do slot";
+    if(!pattern||!rgb.bright){
+        if(!legend)return;
         if(rgb&&type!=="LightOff"&&!rgb.bright)legend.textContent=source+" · Brilho zero";
-        else if(rgb&&type!=="LightOff"&&!rgb.picture)legend.textContent+=" · Prévia estática";
+        else if(rgb&&type!=="LightOff"&&type!=="LightAlwaysOn"&&type!=="LightUserPicture"&&!rgb.picture){
+            legend.textContent=source+" · Animação indisponível";
+            legend.title="A animação é executada pelo teclado ou pelo serviço do fabricante.";
+        }
         return;
     }
-    const effect=type==="LightRaindrop"?"rain":type==="LightSnake"?"snake":type==="LightBreath"?"breath":
-        type==="LightNeon"?"neon":"wave";
-    board.dataset.animation=effect;
-    const multicolor=rgb.dazzle||effect==="neon";
+    if(pattern==="press"||pattern==="press-off"){
+        const brightness=.30+Math.min(4,rgb.bright)*.16;
+        board.style.setProperty("--x98-reactive-brightness",String(brightness));
+        board.dataset.rgbReactive=pattern;
+        board.firstElementChild.setAttribute("aria-label","Prévia reativa. Pressione uma tecla ou clique nela.");
+        const run=key=>{
+            if(!key||board.dataset.suspended==="true")return;
+            const ink=key.querySelector(".x98-preview-ink");
+            if(!ink)return;
+            const offOnPress=pattern==="press-off";
+            const idle=offOnPress?brightness:0;
+            const active=offOnPress?0:brightness;
+            const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+            for(const active of ink.getAnimations())active.cancel();
+            ink.animate(reduced?[{opacity:active},{opacity:active}]:
+                [{opacity:active},{opacity:active,offset:.24},{opacity:idle}],
+                {duration:reduced?220:([950,720,550,410,300][rgb.speed]??550),easing:"ease-out"});
+        };
+        board.onclick=event=>run(event.target.closest("[data-key]"));
+        board.onkeydown=event=>{
+            if(event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;
+            const key=board.querySelector('[data-key="'+CSS.escape(event.code)+'"]');
+            if(!key||event.key==="Tab")return;
+            event.preventDefault();
+            run(key);
+        };
+        if(legend){
+            legend.textContent=name+" · Pressione ou clique numa tecla";
+            legend.title="Prévia reativa do efeito. O tempo no teclado pode variar.";
+        }
+        return;
+    }
+    board.dataset.animation=pattern;
+    const multicolor=rgb.dazzle||pattern==="neon"||pattern==="screen";
     board.dataset.spectrum=String(multicolor);
     board.style.setProperty("--period",String([6,4.8,3.6,2.6,1.8][rgb.speed]??3.6)+"s");
-    board.style.setProperty("--intensity",String(.30+Math.min(4,rgb.bright)*.17));
+    board.style.setProperty("--intensity",String(.23+Math.min(4,rgb.bright)*.17));
     board.style.setProperty("--paint","#"+rgb.rgb.toString(16).padStart(6,"0"));
-    const toggle=previous??document.createElement("button");
-    toggle.type="button";toggle.dataset.motion="";
-    const refresh=()=>{
-        const paused=board.dataset.paused==="true"||
-            (!board.dataset.paused&&matchMedia("(prefers-reduced-motion: reduce)").matches);
-        board.dataset.paused=String(paused);
-        toggle.textContent=paused?"Animar prévia":"Pausar prévia";
-        legend.textContent=source+" · "+name+(multicolor?" · Multicolor":"");
+    board.dataset.paused=String(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if(legend){
+        legend.textContent=name+(multicolor?" · Multicolor":"");
         legend.title="Simulação visual do efeito. O ritmo e as cores podem variar no teclado.";
-    };
-    toggle.onclick=()=>{board.dataset.paused=String(board.dataset.paused!=="true");refresh()};
-    refresh();if(!previous)legend.after(toggle);
+    }
 }
-export function previewX98Effect(board,legend,settings){
-    const lighting=safeLighting(settings);
-    drawBoard(board,legend,{profile:{lighting}},0,true,true);
+export function previewX98Effect(board,settings){
+    // A preview can show a sample when the selected layer has no captured colors.
+    // Import and restore still require the full, validated layer.
+    const layerWithoutColors=settings.type==="LightUserPicture"&&settings.picture===undefined;
+    const lighting=layerWithoutColors
+        ? {...safeLighting({...settings,type:"LightAlwaysOn"}),type:settings.type}
+        : safeLighting(settings);
+    drawBoard(board,null,{profile:{lighting}},0,true);
 }
 
-function drawBoard(board, legend, entry, index, copyOnly=false, editor=false) {
+function drawBoard(board, legend, entry, index, copyOnly=false) {
     let cached;
     try { if(!copyOnly)cached = safeLighting(readX98SlotLighting()[index]); } catch { /* Ignore invalid local previews. */ }
     if (copyOnly) cached = null;
     const rgb = cached ?? (!entry.needsRestore || copyOnly ? entry.profile?.lighting : undefined);
+    const {paint,off,effectName,group,exampleLayer,spectrum,accent,hex}=x98LightingPaint(rgb);
+    if(legend){
+        const effect = !rgb ? "Prévia padrão · sem dados de RGB" : off ? "Desligado" : rgb.picture?.length ? "Camada " + (rgb.option + 1) :
+            exampleLayer ? "Camada "+(rgb.option+1)+" · Exemplo" :
+            spectrum ? "Multicolor" : hex(rgb.rgb).toUpperCase();
+        legend.textContent = (cached ? "RGB do slot · " : rgb ? "Cópia do PC · " : "") + effect;
+        legend.style.setProperty("--swatch", accent);
+        legend.title = "Prévia estática das últimas cores salvas. O brilho e as animações podem variar no teclado.";
+    }
+    board.dataset.rgbRim="";
+    paintPreview(board,"Prévia do X98 HE Star Black",paint);
+    setPreviewMotion(board,legend,rgb,!cached);
+    if(legend&&group==="external")legend.textContent=(effectName??"")+" · Sinal de exemplo";
+}
+
+function x98LightingPaint(rgb){
     const hex = value => "#" + value.toString(16).padStart(6,"0");
     const picture = new Map(rgb?.picture?.map(key => [key.hid, key.rgb]));
     const off = !rgb || rgb.type === "LightOff" || !rgb.bright;
+    const [effectName,pattern,group]=effectPreview(rgb?.type)??[];
+    const exampleLayer = rgb?.type==="LightUserPicture"&&!picture.size;
+    const knownColors = Boolean(rgb&&(effectName||picture.size));
     const spectrum = !off && !picture.size && (rgb.dazzle || /Rainbow|Spectrum/i.test(rgb.type));
     const tint = picture.size ? rgb.picture.find(key=>key.rgb)?.rgb : rgb?.rgb;
     const accent = off ? "#a1a6ac" : spectrum ? "#ffcb47" : hex(tint ?? 0);
-    const effect = !rgb ? "Sem dados de RGB" : off ? "Desligado" : picture.size ? "Camada " + (rgb.option + 1) :
-        spectrum ? "Multicolor" : hex(rgb.rgb).toUpperCase();
-    legend.textContent = (cached ? "RGB do slot · " : rgb ? "Cópia do PC · " : "") + effect;
-    legend.style.setProperty("--swatch", accent);
-    legend.title = "Prévia estática das últimas cores salvas. O brilho e as animações podem variar no teclado.";
-    paintPreview(board,"Prévia do X98 HE Star Black",(_code,hid,x,y,row,column)=>{
+    const paint=(_code,hid,x,y,row,column)=>{
+        if(!rgb)return {color:"hsl("+x98SpectrumHue(x,y)+", 100%, 59%)",opacity:.78};
         const value=picture.get(hid);
-        const color=picture.size ? hex(value??0) : spectrum ? "hsl("+Math.round(x/932*320)+" 90% 65%)" : accent;
-        const axis=rgb?.option===2?y/289:rgb?.option===3?1-y/289:rgb?.option===1?1-x/932:x/932;
-        const phase=rgb?.type==="LightRaindrop"?((row*67+column*31+column*column*13)%101)/101:
-            rgb?.type==="LightSnake"?(row+(row%2?1-x/932:x/932))/6:
-            rgb?.type==="LightWave"||rgb?.type==="LightLineWave"?axis:0;
-        return {color,phase,opacity:off||picture.size&&!value?0:.22+rgb.bright*.12};
-    });
-    setPreviewMotion(board,legend,rgb,!cached,editor);
+        const color=picture.size ? hex(value??0) : exampleLayer ? (["#ffd634","#f57b67","#76c8ed","#cf90e2","#8ad0a7"][(row+rgb.option)%5]) :
+            spectrum||pattern==="screen"?"hsl("+Math.round(x/932*320)+" 90% 65%)":accent;
+        const phase=effectPhase(pattern,x,y,row,column,rgb?.option);
+        return {color,phase,opacity:off||!knownColors||picture.size&&!value?0:.16+rgb.bright*.16};
+    };
+    return {paint,off,effectName,group,exampleLayer,spectrum,accent,hex};
 }
-
 
 function slotBackupLabel(entry) {
     if (!entry.profile) return "Sem cópia no PC";
@@ -824,11 +957,11 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                 <section class="x98-detail" aria-label="Perfil selecionado">
                     <p class="x98-caption"></p>
                     <div class="x98-detail-head"><div class="x98-slot-title"></div><div data-more></div></div>
+                    <div class="x98-detail-foot"><span data-copy-state></span><div class="slot-actions" data-profile-actions></div></div>
                     <div class="x98-board-wrap">
                         <div data-board></div>
                         <div class="x98-board-label"><span data-effect></span><button type="button" data-light>Editar iluminação</button></div>
                     </div>
-                    <div class="x98-detail-foot"><span data-copy-state></span><div class="slot-actions" data-profile-actions></div></div>
                 </section>
             </div>
             <p role="status" class="slot-status"></p>
@@ -902,12 +1035,34 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             <button type="button" data-slot="button" data-variant="outline" data-catalog-export hidden>Exportar arquivados</button>
         </dialog>
         <dialog data-slot="alert-dialog-content" class="slot-confirm x98-profile-tool" data-diagnostic-dialog aria-labelledby="x98-diagnostic-title">
-            <h2 id="x98-diagnostic-title">Diagnóstico USB</h2>
+            <div class="x98-usb-head">
+                <h2 id="x98-diagnostic-title">Diagnóstico USB</h2>
+                <button type="button" data-close-diagnostics aria-label="Fechar diagnóstico" autofocus>
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+            <div class="x98-usb-summary">
+                <div class="x98-usb-row">
+                    <strong>X98 HE</strong>
+                    <span data-usb-connection role="status"></span>
+                </div>
+                <div class="x98-usb-row" data-usb-profile><span>Perfil em uso</span><strong data-usb-name></strong></div>
+                <div data-usb-rate>
+                    <div class="x98-usb-row"><span data-usb-label></span><strong data-usb-value></strong></div>
+                </div>
+                <p data-usb-hint></p>
+            </div>
+            <p data-usb-review></p>
+            <details data-usb-details>
+                <summary>Detalhes técnicos</summary>
+                <div class="x98-usb-row"><span>Firmware</span><strong data-usb-firmware></strong></div>
+                <div class="x98-usb-row"><span>Intervalo USB</span><strong data-usb-interval></strong></div>
+                <p>É o tempo entre consultas do PC ao teclado. A taxa real de envio das teclas não foi medida.</p>
+            </details>
             <p data-diagnostic-state role="status"></p>
-            <pre class="x98-tool-list" data-diagnostic-report tabindex="0" aria-label="Relatório USB"></pre>
+            <textarea data-diagnostic-report hidden readonly rows="2" aria-label="Relatório USB"></textarea>
             <div class="slot-actions">
-                <button type="button" data-slot="button" data-variant="outline" data-close-diagnostics autofocus>Fechar</button>
-                <button type="button" data-slot="button" data-variant="outline" data-copy-diagnostics>Copiar diagnóstico</button>
+                <button type="button" data-slot="button" data-variant="outline" data-copy-diagnostics>Copiar relatório</button>
                 <button type="button" data-slot="button" data-variant="default" data-retry-read>Ler slot ativo</button>
             </div>
         </dialog>
@@ -934,6 +1089,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     const originButtons = Array.from(community.querySelectorAll("[data-origin]"));
     function drawPickers() {
         if (community.hidden) return;
+        const protectedMode=window.x98Preview?.transport==="snapshot-only";
         const local = source === "local";
         const signedOut = !local && !app.currentUser;
         const disabled = busy || !downloads.length || signedOut;
@@ -959,7 +1115,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         find(".slot-community button[type=submit]").disabled = disabled;
         removeDownload.hidden = !local;
         find("#x98-downloads-title").textContent = "Importar perfil";
-        find(".slot-community button[type=submit]").textContent = connected && destination === active &&
+        find(".slot-community button[type=submit]").textContent = !protectedMode && connected && destination === active &&
             keyboard()?.deviceType?.connect === "usb" ? "Revisar e aplicar" : "Preparar cópia";
         find("[data-download-controls]").hidden = !downloads.length || signedOut;
         const options = downloads.map(({ profile, date, name, publication }, value) => {
@@ -1077,14 +1233,9 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         area.replaceChildren();
         if (!comparison) return;
         const summary = document.createElement("p");
-        const {mapping,magnetic,rgb,rateChanged} = comparison;
+        const {mapping,magnetic,rgb} = comparison;
         summary.textContent = `Mapeamento: ${mapping.length} · Ajustes magnéticos: ${magnetic.length}. ${rgb}`;
         area.append(summary);
-        if (rateChanged) {
-            const rate = document.createElement("p");
-            rate.textContent = "O backup também altera a taxa de atualização.";
-            area.append(rate);
-        }
         for (const [name,records,isMagnetic] of [["Mapeamentos por camada",mapping,false],["Ajustes magnéticos",magnetic,true]]) {
             if (!records.length) continue;
             const list = document.createElement("details");
@@ -1121,7 +1272,8 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         const warning = find(".x98-save-warning");
         warning.textContent = saving ? [
             comparison.rgb,
-            comparison.rateChanged && "A taxa de atualização também vai mudar."
+            comparison.rateChange && "A taxa USB global mudará de "+usbRateText(comparison.rateChange.from)+
+                " para "+usbRateText(comparison.rateChange.to)+" em todos os slots."
         ].filter(Boolean).join(" ") : "";
         warning.hidden = !warning.textContent;
         confirmation.querySelector("h2").textContent = confirm;
@@ -1202,18 +1354,22 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         if (restoreFocus) communityToggle.focus();
     }
 
-    async function applyOrPrepare(index, profile) {
+    async function applyOrPrepare(index, profile, origin) {
         if (profile.fn) throw new Error("Selecione um perfil do teclado.");
-        if (index !== active || !connected || keyboard()?.deviceType?.connect !== "usb") return saveImported(index, profile);
-        return storeOnDevice(index, slots[index], profile);
+        if (window.x98Preview?.transport==="snapshot-only" || index !== active || !connected ||
+            keyboard()?.deviceType?.connect !== "usb") return saveImported(index, profile, origin);
+        return storeOnDevice(index, slots[index], profile, origin);
     }
 
-    async function saveImported(index, profile) {
+    async function saveImported(index, profile, origin) {
         const previous = slots[index].profile;
         const message = previous
             ? `Copiar “${profile.name}” para o slot ${index + 1} no app? A cópia anterior ficará no arquivo.`
             : `Copiar “${profile.name}” para o slot ${index + 1} no app?`;
-        if (!await ask(message, describeBackup(profile), "Copiar para o app")) return false;
+        const reviewed=slots[index];
+        const details=[origin?.label&&"Origem · "+origin.label,"Destino · slot "+(index+1)+" · "+historyName(index),...describeBackup(profile)].filter(Boolean);
+        if (!await ask(message,details,"Revisar importação",null,false,undefined,{action:"Preparar no PC"})) return false;
+        if (stopped || slots[index]!==reviewed) throw new Error("A cópia do destino mudou. Revise a importação novamente.");
         save(index, { name: profile.name, profile, needsRestore: true });
         selectedSlot = index;
         editing = null;
@@ -1297,6 +1453,8 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             (typeof sessionStorage!=="undefined" && !!sessionStorage.getItem("x98-review-"+index));
     }
     function guardWrite(index) {
+        if(typeof window!=="undefined"&&window.x98Preview?.transport==="snapshot-only")
+            throw Error("Gravação USB bloqueada nesta cópia de teste.");
         if(needsUsbReview(index))throw Error("Use Conferir por USB e leia o slot antes de gravar de novo.");
     }
 
@@ -1310,7 +1468,8 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         const lighting = device.deviceType.connect === "usb" ? await requestX98Lighting(device, index) : entry.profile?.lighting;
         assertActive(device, index);
         const reportRate = device.deviceType.connect === "usb" ? readX98ConfiguredRate(device) : device.其他设置?.reportRate;
-        return safeProfile({ ...profile, reportRate, lighting });
+        const fnLayers = snapshot.fnConfigs.filter(layer=>layer.sonProfile===0&&["win","mac"].includes(layer.fnSys));
+        return safeProfile({ ...profile, reportRate, lighting, fnLayers:fnLayers.length ? fnLayers : entry.profile?.fnLayers });
     }
 
     async function readDeviceProfile(device,index) {
@@ -1347,34 +1506,39 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         let decoded;
         try { decoded = decodeProfileX98Record(bytes); }
         catch { throw new Error("Não foi possível ler a publicação. Tente abrir o perfil de novo."); }
-        const profile = catalogProfile(decoded);
-        await storeOnDevice(index, slots[index], profile, publication??true);
+        const profile = catalogProfile({...decoded,fnLayers:undefined});
+        await storeOnDevice(index, slots[index], profile, {label:"Comunidade",publication});
     }
 
-    async function storeOnDevice(index, entry, imported, fromCommunity = false) {
+    async function storeOnDevice(index, entry, imported, origin) {
         guardWrite(index);
         const device = keyboard();
         assertActive(device, index);
         if (device.deviceType.connect !== "usb") throw new Error("Conecte o teclado por USB.");
-        const profile = imported || await currentProfile(device, index, entry);
+        let profile = imported || await currentProfile(device, index, entry);
         if (imported && profile.lighting && profile.lighting.type !== "LightOff" &&
             !device.deviceType.lightLayout?.types?.some(mode => mode.type === profile.lighting.type))
             throw new Error("O efeito RGB é incompatível com o teclado conectado.");
         const destination = "slot "+(index+1)+" (“"+(entry.name||defaultName(index))+"”)";
-        const message = fromCommunity
-            ? ["Perfil público da Comunidade",fromCommunity.author,fromCommunity.date,fromCommunity.version].filter(Boolean).join(" · ")+
+        const publication=origin?.publication;
+        const message = publication
+            ? ["Perfil público da Comunidade",publication.author,publication.date,publication.version].filter(Boolean).join(" · ")+
                 ". Vai substituir os ajustes do "+destination+". A versão anterior ficará no histórico."
             : imported
                 ? "A cópia do PC vai substituir os ajustes do "+destination+". A versão anterior ficará no histórico."
                 : "Os ajustes do app vão substituir os do "+destination+". Uma cópia ficará no PC.";
         status("Lendo o slot ativo para comparar…");
         const before = await readDeviceProfile(device,index);
-        const preserveRate = profile.reportRate && before.reportRate === undefined;
-        const appliedProfile = preserveRate ? {...profile,reportRate:undefined} : profile;
+        if(!imported)profile={...profile,reportRate:before.reportRate};
+        const restoreRate = imported && profile.reportRate > 0;
+        const preserveRate = restoreRate && before.reportRate === undefined;
+        const changeRate = restoreRate && !preserveRate && before.reportRate !== profile.reportRate;
+        const appliedProfile = {...profile,reportRate:changeRate ? profile.reportRate : undefined};
         const comparison = compareProfiles(before,appliedProfile);
         const action = imported ? "Aplicar" : "Salvar";
-        const details = describeBackup(appliedProfile);
-        if(preserveRate)details.push("A taxa atual está sem confirmação e será preservada.");
+        const details = [origin?.label&&"Origem · "+origin.label,"Destino · "+destination,...describeBackup(profile)].filter(Boolean);
+        if(preserveRate)details.push("A taxa USB global atual está sem confirmação e será preservada.");
+        if(imported&&profile.fnLayers)details.push("A configuração Fn fica na cópia do perfil. O teclado usa camadas Fn compartilhadas.");
         const choice=await ask(message,details,action+" “"+profile.name+"” no slot "+(index+1)+"?",comparison,false,
             imported?"Aplicar no teclado":"Salvar no teclado",{rgb:!!(imported&&profile.lighting&&before.lighting)});
         if(!choice)return;
@@ -1383,7 +1547,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             "Os mapeamentos, parâmetros magnéticos e a taxa serão preservados."],"Confirmar só RGB"))return;
         assertActive(device, index);
         if (!imported && JSON.stringify(slotData(currentSnapshot(), index, profile.name)) !==
-            JSON.stringify(safeProfile({...profile, lighting:undefined, reportRate:undefined})))
+            JSON.stringify(safeProfile({...profile, lighting:undefined, reportRate:undefined, fnLayers:undefined})))
             throw new Error("Os ajustes mudaram. Confira o perfil e tente novamente.");
         status("Confirmando o slot e guardando a versão anterior…");
         if (!sameValue(before,await readDeviceProfile(device,index))) {
@@ -1414,7 +1578,9 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     await verify(after);
                     const name=entry.name||defaultName(index);
                     if(entry.needsRestore)saveCatalog(addToCatalog(catalog,[safeProfile(after,name)],index));
-                    else save(index,{name,profile:safeProfile(after,name),needsRestore:false});
+                    else save(index,{name,profile:safeProfile({
+                        ...after,reportRate:entry.profile?entry.profile.reportRate:after.reportRate,fnLayers:entry.profile?.fnLayers
+                    },name),needsRestore:false});
                     step("local","ok",0);
                     status("RGB confirmado no slot "+(index+1)+". Os demais ajustes foram preservados."+
                         (entry.needsRestore?" A cópia completa continua pendente.":""));
@@ -1430,7 +1596,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     step("rgb","ok",0);
                 }
                 await verify(await readDeviceProfile(device,index));
-                try { save(index,{name:profile.name,profile:appliedProfile,needsRestore:false}); }
+                try { save(index,{name:profile.name,profile,needsRestore:false}); }
                 catch(error) {
                     recordUsb(index,"local","failed",0);
                     step("local","failed",0);
@@ -1550,7 +1716,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                     utility.close();
                     void run(()=>ask("Origem · "+profile.name+" → Destino · "+target.profile.name,
                         ["RGB · "+describeRGB(profile.lighting)+" → "+describeRGB(target.profile.lighting),
-                         "Taxa · "+(profile.reportRate||"—")+" → "+(target.profile.reportRate||"—")],
+                         "Taxa USB global salva · "+usbRateText(profile.reportRate)+" → "+usbRateText(target.profile.reportRate)],
                         "Comparar cópias do PC", compareProfiles(profile,target.profile),true));
                 },!target.profile),
                 button("Duplicar aqui",()=>{
@@ -1818,7 +1984,6 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         const review = indexes.filter(needsUsbReview).map(i=>i+1);
         const transport = {usb:"USB","24g":"2,4 GHz",bt:"Bluetooth"}[device?.deviceType?.connect]??"indisponível";
         const usbVersion = device?.deviceType?.version?.usb;
-        const configuredRate = readX98ConfiguredRate(device);
         const intervals = device?.isOnline && diagnosticUsb?.device === device ? diagnosticUsb.intervals : [];
         const firmware = Number.isInteger(usbVersion) && usbVersion>0 ?
             `ID${deviceId}_V${usbVersion.toString(16).toUpperCase()}` : null;
@@ -1829,8 +1994,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             `Último slot confirmado nesta sessão: ${lastUsbSlot===null?"—":lastUsbSlot+1}`,
             "",
             ...(transport === "USB" ? [
-                "Taxa configurada: " + (configuredRate === undefined ? "Não confirmada" : configuredRate.toLocaleString("pt-BR")+" Hz"),
-                "Intervalo USB: " + (intervals ? formatX98UsbIntervals(intervals,true) : "Lendo o hub…"),
+                ...formatX98RateDiagnostics(device,intervals),
                 ""
             ] : []),
             review.length ? "Releitura necessária · slot "+review.join(", ") : "Sem gravação pendente de conferência.",
@@ -1848,10 +2012,31 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                 report.push("  "+(usbText[step.phase]??(/^mapping[1-4]$/.test(step.phase)?"Camada "+step.phase.at(-1):"Conferência"))+" · "+(outcome??"Em andamento")+" · "+step.ms+" ms");
             }
         }
-        find("[data-diagnostic-report]").textContent = report.join("\n");
+        const snapshot = window.x98Preview?.transport==="snapshot-only";
+        const wired = device?.isOnline && transport==="USB";
+        const knownSlot = device?.isOnline && indexes.includes(active);
+        const connection = find("[data-usb-connection]");
+        connection.dataset.online = String(Boolean(wired && !snapshot));
+        connection.textContent = snapshot ? "Modo protegido" : !device?.isOnline ? "Desconectado" :
+            wired ? "Conectado por USB" : transport;
+        find("[data-usb-profile]").hidden = !knownSlot;
+        find("[data-usb-name]").textContent = knownSlot ? "Slot "+(active+1)+" · "+(slots[active]?.name || defaultName(active)) : "";
+        const rate = wired && !snapshot ? x98RateSummary(device) : null;
+        find("[data-usb-rate]").hidden = !rate;
+        find("[data-usb-label]").textContent = rate?.label ?? "";
+        find("[data-usb-value]").textContent = rate?.value ?? "";
+        find("[data-usb-hint]").textContent = rate?.hint ?? (snapshot ? "A leitura USB está desativada nesta prévia." :
+            "Conecte o teclado pelo cabo USB para conferir a taxa e ler o perfil.");
+        find("[data-usb-review]").textContent = review.length ?
+            (review.length===1 ? "Gravação pendente de conferência no slot " : "Gravações pendentes de conferência nos slots ")+review.join(", ")+"." : "";
+        find("[data-usb-details]").hidden = !rate;
+        find("[data-usb-firmware]").textContent = firmware ?? "Indisponível";
+        find("[data-usb-interval]").textContent = intervals ? formatX98UsbIntervals(intervals,true,false) : "Verificando…";
+        const field = find("[data-diagnostic-report]");
+        const text = report.join("\n");
+        if(field.value!==text)field.value=text;
         find("[data-diagnostic-state]").textContent = message;
-        find("[data-retry-read]").disabled = readingDiagnostics || busy || !indexes.includes(active) ||
-            !device?.isOnline || device.deviceType?.connect !== "usb";
+        find("[data-retry-read]").disabled = !rate || !knownSlot || readingDiagnostics || busy;
     }
 
     find("[data-all]").onclick = () => showRecovery("copies");
@@ -1859,8 +2044,10 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     find("[data-close-recovery]").onclick = ()=>recoveryDialog.close();
     panel.addEventListener("x98-open-diagnostics",()=>{if(!busy)openDiagnostics()});
     function openDiagnostics() {
+        find("[data-usb-details]").open=false;
+        find("[data-diagnostic-report]").hidden=true;
         const device = keyboard();
-        const usb = diagnosticUsb = device?.isOnline && device.deviceType.connect === "usb" ? {device} : undefined;
+        const usb = diagnosticUsb = window.x98Preview?.transport!=="snapshot-only" && device?.isOnline && device.deviceType?.connect === "usb" ? {device} : undefined;
         refreshDiagnostics();
         diagnosticDialog.showModal();
         if (usb) readX98UsbIntervals(device).then(intervals => {
@@ -1872,13 +2059,19 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     find("[data-close-diagnostics]").onclick = ()=>diagnosticDialog.close();
     find("[data-copy-diagnostics]").onclick = async () => {
         try {
-            await navigator.clipboard.writeText(find("[data-diagnostic-report]").textContent);
-            refreshDiagnostics("Diagnóstico copiado.");
+            await navigator.clipboard.writeText(find("[data-diagnostic-report]").value);
+            find("[data-diagnostic-report]").hidden=true;
+            refreshDiagnostics("Relatório copiado.");
         } catch {
-            refreshDiagnostics("Não foi possível copiar. Selecione o relatório e use Ctrl+C.");
+            refreshDiagnostics("Pressione Ctrl+C para copiar o relatório selecionado.");
+            const field=find("[data-diagnostic-report]");
+            field.hidden=false;
+            field.focus();
+            field.select();
         }
     };
     find("[data-retry-read]").onclick = async () => {
+        if(window.x98Preview?.transport==="snapshot-only")return;
         if (readingDiagnostics) return;
         readingDiagnostics = true;
         const device = keyboard(), index = slot();
@@ -1939,18 +2132,19 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         };
         const usb = keyboard()?.deviceType?.connect === "usb";
         const pending = entry.needsRestore && entry.profile;
+        const protectedMode=window.x98Preview?.transport==="snapshot-only";
         if(usb&&!offline){
-            addAction("capture","Salvar no PC",()=>run(()=>capture(index,entry),"Copiando slot…"),busy||!ready,false,
+            addAction("capture","Salvar no PC",()=>run(()=>capture(index,entry),"Copiando slot…"),busy||!ready||protectedMode,false,
                 "Lê o slot ativo e guarda uma cópia local.");
         }
         if (usb) {
             addAction("save", pending ? "Aplicar no teclado" : "Salvar no teclado", () => run(
                 () => storeOnDevice(index, entry, pending || null), "Preparando perfil…"),
-                busy || !ready || offline, true, pending
+                busy || !ready || offline || protectedMode, true, pending
                     ? "Grava o perfil importado neste slot e mantém a cópia no app."
                     : "Grava os ajustes atuais do slot e salva uma cópia no app.");
         } else {
-            addAction("save", "Salvar no PC", () => run(() => capture(index, entry)), busy || !ready || offline, false,
+            addAction("save", "Salvar no PC", () => run(() => capture(index, entry)), busy || !ready || offline || protectedMode, false,
                 "Salva uma cópia local. Use USB para gravar o perfil no teclado.");
         }
         if (entry.profile) {
@@ -1985,13 +2179,14 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                 find(".slot-status").append(" ", link);
             }), busy || !ready);
         }
-        const resetAllowed = usb && !offline;
+        const resetAllowed = usb && !offline && window.x98Preview?.transport!=="snapshot-only";
         addAction("reset", "Restaurar padrões do slot", () => run(
             () => resetSlot(index, entry), "Preparando restauração…"), busy || !ready || !resetAllowed,
             false, "Restaura somente o slot ativo e guarda a versão anterior no histórico.");
         const note = document.createElement("p");
         note.className = "x98-reset-hint";
-        note.textContent = !usb || !connected ? "Conecte por USB para restaurar o slot." :
+        note.textContent = protectedMode ? "Restauração bloqueada na cópia de teste." :
+            !usb || !connected ? "Conecte por USB para restaurar o slot." :
             !resetAllowed ? "Ative este perfil para restaurar o slot." : "Teclas, acionamento e RGB somente deste slot.";
         menu.append(note);
         if (!menu.querySelector("button:enabled")) menu.tabIndex = -1;
@@ -2265,18 +2460,19 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         let copied = false;
         void run(async () => {
             let applied;
-            if (source === "local") applied = await applyOrPrepare(index, entry.profile);
+            if (source === "local") applied = await applyOrPrepare(index, entry.profile,{label:"Download neste PC"});
             else {
                 const owner = listOwner, device = keyboard();
                 if (!owner || owner !== app.currentUser) throw new Error("Sua conta mudou. Abra a lista novamente.");
-                const toDevice = connected && index === active && device?.deviceType?.connect === "usb";
+                const toDevice = window.x98Preview?.transport!=="snapshot-only" && connected && index === active && device?.deviceType?.connect === "usb";
                 const profile = catalogProfile(await readX98CommunityProfile(entry.hash));
                 if (stopped) return;
                 if (app.currentUser !== owner) throw new Error("Sua conta mudou. Abra a lista novamente.");
+                const origin={label:source==="like"?"Favoritos":"Minhas publicações",publication:entry.publication};
                 if (toDevice) {
                     assertActive(device,index);
-                    applied = await storeOnDevice(index,slots[index],profile,entry.publication);
-                } else applied = await saveImported(index,profile);
+                    applied = await storeOnDevice(index,slots[index],profile,origin);
+                } else applied = await saveImported(index,profile,origin);
             }
             if (applied) {
                 selectedSlot = index;
@@ -2308,7 +2504,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             const profile=catalogProfile(importData(json,"",target));
             if(index===null&&!await ask("Este arquivo contém apenas “"+profile.name+"”. Revisar para o slot "+(target+1)+"?",
                 ["O teclado e as cópias do PC ainda não foram alterados."],"Perfil individual",null,false,undefined,{action:"Revisar perfil"}))return;
-            if(await applyOrPrepare(target,profile))closeDownloads(false);
+            if(await applyOrPrepare(target,profile,{label:"Arquivo neste PC"}))closeDownloads(false);
         },"Verificando arquivo…");
     };
 
@@ -2326,6 +2522,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         if (!busy && editing === null && !recoveryDialog.open && community.hidden) selectedSlot = detail.index;
         active = detail.index;
         lastUsbSlot = detail.index;
+        if(diagnosticDialog.open)refreshDiagnostics();
         if (!busy) render();
     };
     document.addEventListener("pointerdown", dismissOutside, true);
@@ -2340,6 +2537,10 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         if (document.hidden || keyboard()?.isOnline === connected) return;
         connected = keyboard()?.isOnline;
         active = connected ? slot() : null;
+        if(diagnosticDialog.open){
+            diagnosticUsb=undefined;
+            refreshDiagnostics();
+        }
         if (connected && !busy && editing === null && !recoveryDialog.open && community.hidden) selectedSlot = active;
         if (!busy) render();
     }, 1500);

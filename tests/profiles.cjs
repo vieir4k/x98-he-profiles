@@ -142,7 +142,7 @@ async function apply(mode) {
     "describeBackup",
     "defaultName",
     "crypto",
-    source + ";return {storeOnDevice,currentProfile,compareProfiles,readRecovery,keepRecovery}",
+    source + ";return {storeOnDevice,currentProfile,compareProfiles,readRecovery,keepRecovery,safeProfile}",
   )(
     v,
     localStorage,
@@ -154,11 +154,12 @@ async function apply(mode) {
     async (_,i,profile,progress,expect) => {
       const layers=[profile.value,...profile.configValuesForAllSonProfiles.slice(1,4)];
       await expect({layers});
-      assert.equal(profile.reportRate,undefined,"unconfirmed rate must be omitted from the write plan");
+      if(profile.reportRate!==undefined)output.push("rate:"+profile.reportRate);
       output.push("keys");
       hardware={...hardware,value:layers[0],configValuesForAllSonProfiles:layers};
+      if(profile.reportRate!==undefined)hardware.reportRate=profile.reportRate;
     },
-    () => undefined,
+    () => hardware.reportRate,
     (i, p) => (saved = p),
     async (...args) => {
       confirmation = args;
@@ -190,7 +191,7 @@ async function apply(mode) {
   assert.equal(profileApi.readRecovery().length,0);
   const expectsRate={name:"Exemplo",value:initialKeys,magnetismModes:[],configValuesForAllSonProfiles:[initialKeys,[],[],[]],reportRate:8000};
   await profileApi.storeOnDevice(0,entry,expectsRate);
-  assert.match(confirmation[1].at(-1),/taxa atual está sem confirmação/);
+  assert.match(confirmation[1].at(-1),/taxa USB global atual está sem confirmação/);
   assert.equal(output.length,0);
   assert.equal(profileApi.readRecovery().length,0);
   deny = false;
@@ -224,11 +225,32 @@ async function apply(mode) {
   await profileApi.storeOnDevice(0,entry,expectsRate);
   assert.deepEqual(output,["keys"]);
   assert.equal(expectsRate.reportRate,8000,"keep the legacy backup intact");
-  assert.equal(saved.profile.reportRate,undefined);
+  assert.equal(saved.profile.reportRate,8000,"retain the stored rate even when the current rate cannot be verified");
+  assert.equal(hardware.reportRate,undefined);
+  output = [];
+  hardware.reportRate=1000;
+  await profileApi.storeOnDevice(0,entry,null);
+  assert.deepEqual(output,["keys"],"saving a profile must not send a rate change");
+  assert.equal(saved.profile.reportRate,1000);
+  assert.equal(confirmation[3].rateChange,null);
+  output = [];
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.deepEqual(confirmation[3].rateChange,{from:1000,to:8000});
+  assert.deepEqual(output,["rate:8000","keys"],"restoring a confirmed, different rate changes the device");
+  assert.equal(hardware.reportRate,8000);
+  assert.equal(saved.profile.reportRate,8000);
+  output = [];
+  await profileApi.storeOnDevice(0,entry,expectsRate);
+  assert.deepEqual(output,["keys"],"already-matching rate needs no write");
   output = [];
   change = true;
   await assert.rejects(profileApi.storeOnDevice(0, entry, saved.profile));
   assert.deepEqual(output, []);
+  const fnLayers = [{fnSys:"win",profile:0,configs:[{original:58,type:"ConfigNormal",value:4}]}];
+  const fnOriginal = {deviceType:{id:2964},name:"Perfil Fn",value:initialKeys,fnLayers};
+  assert.deepEqual(profileApi.safeProfile(JSON.parse(JSON.stringify(fnOriginal))).fnLayers,fnLayers);
+  assert.equal(profileApi.safeProfile({...fnOriginal,fnLayers:undefined}).fnLayers,undefined);
+  assert.throws(()=>profileApi.safeProfile({...fnOriginal,fnLayers:[...fnLayers,...fnLayers]}),/incompatível/);
   const labelSource = panel.slice(panel.indexOf("function slotBackupLabel"), panel.indexOf("export function mountProfiles"));
   const label = Function(labelSource + "; return slotBackupLabel")();
   assert.equal(label({}), "Sem cópia no PC");

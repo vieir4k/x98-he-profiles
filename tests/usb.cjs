@@ -53,13 +53,21 @@ const device = {
 };
 let factory=null;
 const messages=[];
+const notices=[];
 let intervalResponse;
 let intervalCalls=0;
+let protectedMode=false;
+const rateStorage=new Map();
 const api = Function("localStorage","v","Zi","xs","xe","window","d","h","R","X98Picker",
-    source+rateSetting+";return {requestX98Snapshot,processX98Snapshot,requestX98Restore,processX98Restore,readX98ReportRate,readX98ConfiguredRate,requestX98RateChange,applyX98RequestedRate,readX98UsbIntervals,formatX98UsbIntervals,X98RateSetting};")(
-    {getItem:()=>JSON.stringify(factory)}, {getCurrentDevice:()=>device,languageCode:"pt"},
+    source+rateSetting+";return {requestX98Snapshot,processX98Snapshot,requestX98Restore,processX98Restore,readX98ReportRate,readX98ConfiguredRate,requestX98RateChange,applyX98RequestedRate,readX98UsbIntervals,formatX98UsbIntervals,formatX98RateDiagnostics,x98RateSummary,X98RateSetting};")(
+    {
+        getItem:key=>key==="x98-last-usb-rate-2964"?rateStorage.get(key)??null:JSON.stringify(factory),
+        setItem:(key,value)=>rateStorage.set(key,value)
+    }, {getCurrentDevice:()=>device,languageCode:"pt"},
     {matrixToConfigs:(original,matrix)=>matrix[2]===original[2]?[]:[{type:"forbidden",original:4,index:0}]},
-    {Bit7:0}, {error:message=>messages.push(message)}, {require:module=>{
+    {Bit7:0}, {error:message=>messages.push(message),info:message=>notices.push(message)}, {get x98Preview(){
+        return protectedMode?{transport:"snapshot-only"}:undefined;
+    },require:module=>{
         if(module==="process")return {platform:"win32",env:{SystemRoot:"C:\\Windows"}};
         if(module==="path")return path.win32;
         assert.equal(module,"child_process");
@@ -71,7 +79,7 @@ const api = Function("localStorage","v","Zi","xs","xe","window","d","h","R","X98
             queueMicrotask(()=>done(null,intervalResponse));
         }};
     }}, {jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},
-    {useState:()=>[{device,intervals:[125]}],useEffect:()=>{},Fragment:"fragment"}, "row","picker"
+    {useState:()=>[{device,intervals:[125]}],useEffect:()=>{},useSyncExternalStore:(_,get)=>get(),Fragment:"fragment"}, "row","picker"
 );
 const calls = [];
 let physicalSlot = 0;
@@ -128,9 +136,12 @@ const driver = {
 async function run() {
     verifyHubBufferParser();
     assert.equal(api.readX98ConfiguredRate(device),undefined,"a cached setting is not proof");
-    const settings=api.X98RateSetting({device,title:"Taxa configurada",current:undefined,options:[1000,8000]});
-    assert.equal(settings.props.children[0].props.children.props.placeholder,"Não confirmada");
-    assert.equal(settings.props.children[1].props.children.join(""),"Intervalo USB · 125 µs (8.000 intervalos/s)");
+    assert.equal(api.x98RateSummary(device).value,"Não confirmada");
+    const settings=api.X98RateSetting({device,title:"Taxa de resposta",current:undefined,options:[1000,8000]});
+    assert.equal(settings.props.children[0].props.children.props.placeholder,"Selecionar taxa");
+    assert.equal(settings.props.children[1].props.children.join(""),"Intervalo USB de 125 µs");
+    assert.equal(api.formatX98UsbIntervals([125,500],true,false),"125 µs / 500 µs");
+    assert.match(api.formatX98RateDiagnostics(device,null).join(" "),/Lendo o hub/);
     intervalResponse="[1,1,1]";
     assert.deepEqual(await Promise.all([api.readX98UsbIntervals(device),api.readX98UsbIntervals(device)]),[[125],[125]]);
     assert.equal(intervalCalls,1);
@@ -156,7 +167,52 @@ async function run() {
         replyToRate=async()=>rateReply(i+1);
         assert.equal(await api.readX98ReportRate(driver.dev),rate);
     }
+    const v502={deviceType:{id:2964,connect:"usb",version:{usb:0x0502}}};
+    async function readV502(code, alter=(reply)=>reply){
+        const markers=[];
+        const rate=await api.readX98ReportRate({
+            FEA_CMD_GET_REPORT:0x83,
+            async commonMsg(packet,checksum){
+                assert.equal(checksum,0);
+                const marker=packet[2];
+                assert.deepEqual([...packet],[0x83,0,marker,0,0,0,0,0]);
+                markers.push(marker);
+                const reply=rateReply(code);
+                reply[7]=(0x7c-marker)&255;
+                return alter(reply,marker);
+            }
+        },v502);
+        assert.equal(markers[0],0x5a);
+        if(rate!==undefined)assert.deepEqual(markers,[0x5a,0xa5]);
+        return rate;
+    }
+    assert.equal(await readV502(0),8000);
+    assert.equal(await readV502(6),125);
+    assert.equal(await readV502(0,(reply,marker)=>{reply[2]=marker;return reply}),undefined,"Echo");
+    assert.equal(await readV502(0,reply=>{reply[7]=0x22;return reply}),undefined,"Stale reply");
+    assert.equal(await readV502(0,(reply,marker)=>{reply[2]=marker===0xa5?6:0;return reply}),undefined,"Inconsistent rates");
     replyToRate=async()=>rateReply(3);
+
+    const toastCount=messages.length;
+    const intervalCallsBeforeProtection=intervalCalls;
+    api.requestX98RateChange(device,8000);
+    protectedMode=true;
+    await api.applyX98RequestedRate(driver);
+    const protectedPicker=api.X98RateSetting({device,title:"Taxa configurada",current:undefined,options:[1000,8000]});
+    assert.equal(protectedPicker.props.children.props.disabled,true);
+    assert.equal(protectedPicker.props.children.props.placeholder,"Bloqueada no modo protegido");
+    protectedPicker.props.children.props.onSelect(8000);
+    api.requestX98RateChange(device,8000);
+    await api.applyX98RequestedRate(driver);
+    assert.deepEqual(await api.readX98UsbIntervals(device),[]);
+    assert.equal(intervalCalls,intervalCallsBeforeProtection);
+    assert.equal(await api.readX98ReportRate({
+        FEA_CMD_GET_REPORT:0x83,
+        commonMsg:()=>assert.fail("Protected mode must not query the rate")
+    }),undefined);
+    assert.equal(messages.length,toastCount);
+    protectedMode=false;
+    await api.applyX98RequestedRate(driver);
 
     const stages = [];
     const request = api.requestX98Snapshot(device,0,(phase,outcome)=>stages.push([phase,outcome]));
@@ -229,12 +285,51 @@ async function run() {
     await api.applyX98RequestedRate(driver);
     assert.deepEqual(requested,[8000],"a selection is sent once without a background retry");
     assert.equal(api.readX98ConfiguredRate(device),undefined);
-    assert.match(messages.at(-1),/não confirmou/);
+    assert.equal(messages.length,toastCount);
+    assert.equal(notices.at(-1),"Pedido de 8.000 Hz enviado.");
+    const picker=()=>api.X98RateSetting({device,current:api.readX98ConfiguredRate(device),options:[500,1000,8000]}).props.children[0].props.children.props;
+    assert.equal(picker().placeholder,"8.000 Hz — solicitada");
+    const report=api.formatX98RateDiagnostics(device,[125]).join("\n");
+    assert.equal(api.x98RateSummary(device).label,"Taxa solicitada");
+    assert.equal(api.x98RateSummary(device).value,"8.000 Hz");
+    assert.match(api.x98RateSummary(device).hint,/não confirmou/);
+    const freshDevice={...device};
+    assert.equal(api.readX98ConfiguredRate(freshDevice),undefined);
+    assert.equal(api.x98RateSummary(freshDevice).label,"Último pedido neste PC");
+    assert.equal(api.x98RateSummary(freshDevice).value,"8.000 Hz");
+    assert.match(report,/Taxa solicitada: 8\.000 Hz/);
+    assert.match(report,/sem confirmação/);
+    assert.match(report,/8\.000 intervalos\/s/);
+    assert.match(report,/própria consulta/);
+    device.isOnline=false;
+    assert.doesNotMatch(api.formatX98RateDiagnostics(device,[]).join(" "),/8\.000/);
+    assert.doesNotMatch(api.x98RateSummary(device).value,/8\.000/);
+    assert.equal(picker().disabled,true);
+    device.isOnline=true;
+    assert.equal(picker().current,undefined,"a request must not select a verified option");
     api.requestX98RateChange(device,500);
     replyToRate=async()=>rateReply(4);
     await api.applyX98RequestedRate(driver);
     assert.equal(api.readX98ConfiguredRate(device),500);
     assert.deepEqual(requested,[8000,500]);
+    assert.equal(picker().current,500);
+    assert.equal(picker().placeholder,"Selecionar taxa");
+    assert.match(api.formatX98RateDiagnostics(device,[125]).join(" "),/Taxa confirmada pelo teclado: 500 Hz/);
+    assert.equal(api.x98RateSummary(device).label,"Taxa confirmada pelo teclado");
+    assert.equal(api.x98RateSummary(device).value,"500 Hz");
+    assert.match(api.x98RateSummary(device).hint,/USB global.*todos os slots/);
+    assert.match(api.formatX98RateDiagnostics(device,[125]).join(" "),/USB global.*todos os slots/);
+    assert.doesNotMatch(api.formatX98RateDiagnostics(device,[125]).join(" "),/Taxa solicitada/);
+    api.requestX98RateChange(device,8000);
+    await api.applyX98RequestedRate(driver);
+    assert.equal(api.readX98ConfiguredRate(device),500);
+    assert.match(messages.at(-1),/8\.000 Hz.*500 Hz/);
+    driver.dev.setReportRate=async()=>false;
+    api.requestX98RateChange(device,8000);
+    await api.applyX98RequestedRate(driver);
+    assert.match(messages.at(-1),/Falha ao enviar.*8\.000 Hz/);
+    assert.equal(picker().placeholder,"8.000 Hz — último pedido");
+    assert.equal(notices.length,1);
     driver.dev.setReportRate=setReportRate;
     replyToRate=async()=>rateReply(3);
 

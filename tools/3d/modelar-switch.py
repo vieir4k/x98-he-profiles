@@ -1,4 +1,4 @@
-"""Render a White Jade-style HE switch and physically occluded travel poses."""
+"""Render the X98 HE switch illustration and physically occluded travel poses."""
 
 from pathlib import Path
 import math
@@ -142,25 +142,25 @@ def softbox(name, position, power, width, color):
 
 housing = collection("Carcaça, difusor e travas")
 stem = collection("Haste móvel")
-jade = material("Policarbonato jade claro", (.30, .66, .58), .31)
+yellow = material("Policarbonato amarelo", (.96, .62, .025), .31)
 clear = material("Policarbonato transparente", (.91, .97, .99), .19, transmission=.88)
-diffuser = material("Guia de luz translúcido", (.72, .86, .88), .29, transmission=.76)
+diffuser = material("Guia de luz translúcido", (.92, .82, .55), .29, transmission=.76)
 ivory = material("Haste branca em POM", (.86, .88, .86), .30)
 steel = material("Aço da mola e do ímã", (.32, .35, .39), .28, .76)
-interior = material("Interior da base", (.17, .36, .32), .40)
+interior = material("Interior da base", (.49, .28, .012), .40)
 
-part("Fundo do suporte", (0, 0, 1.5), (13.35, 13.2, 2), jade, .35, housing)
+part("Fundo do suporte", (0, 0, 1.5), (13.35, 13.2, 2), yellow, .35, housing)
 for side in (-1, 1):
-    part("Parede lateral da base", (side*6.05, 0, 3.35), (1.4, 13.2, 3.1), jade, .22, housing)
-    part("Parede dianteira e traseira", (0, side*6.08, 3.35), (11.85, 1.4, 3.1), jade, .22, housing)
-    part("Aba lateral de apoio", (side*7.03, 0, 4.8), (2.1, 15.35, .78), jade, .27, housing)
-    part("Aba dianteira e traseira", (0, side*7.02, 4.8), (13.6, 1.33, .78), jade, .22, housing)
-    part("Trava elástica", (side*7.22, 0, 3.95), (1.08, 3.35, 3.2), jade, .17, housing)
+    part("Parede lateral da base", (side*6.05, 0, 3.35), (1.4, 13.2, 3.1), yellow, .22, housing)
+    part("Parede dianteira e traseira", (0, side*6.08, 3.35), (11.85, 1.4, 3.1), yellow, .22, housing)
+    part("Aba lateral de apoio", (side*7.03, 0, 4.8), (2.1, 15.35, .78), yellow, .27, housing)
+    part("Aba dianteira e traseira", (0, side*7.02, 4.8), (13.6, 1.33, .78), yellow, .22, housing)
+    part("Trava elástica", (side*7.22, 0, 3.95), (1.08, 3.35, 3.2), yellow, .17, housing)
     part("Presilha transparente", (side*6.99, 0, 5.8), (.91, 4.55, 1.42), clear, .16, housing)
     part("Nervura da guia superior", (side*4.66, 0, 9.09), (1.12, 5.64, .44), clear, .13, housing)
-    cylinder("Pino plástico de posicionamento", (side*4.1, 1.5, .31), .74, 1.35, jade, housing)
+    cylinder("Pino plástico de posicionamento", (side*4.1, 1.5, .31), .74, 1.35, yellow, housing)
     for x in (-4.93, 4.93):
-        part("Nervura da base", (x, side*6.72, 2.73), (1.29, .63, 2.9), jade, .16, housing)
+        part("Nervura da base", (x, side*6.72, 2.73), (1.29, .63, 2.9), yellow, .16, housing)
 
 top_shell(clear, housing)
 part("Entrada larga do difusor", (0, -6.53, 6.03), (6.15, 1.38, 2.12), diffuser, .45, housing)

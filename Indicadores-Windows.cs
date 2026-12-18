@@ -15,6 +15,8 @@ public static class X98WindowsIndicators
     private const uint RawInputData = 0x10000003;
     private const uint RawInputHeader = 0x10000005;
     private const uint RawDeviceInfo = 0x2000000b;
+    private const int VirtualCapsLock = 0x14;
+    private const int VirtualNumLock = 0x90;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Registration
@@ -110,6 +112,8 @@ public static class X98WindowsIndicators
         private readonly Stopwatch time = Stopwatch.StartNew();
         private readonly bool travel;
         private readonly byte[] header = new byte[Marshal.SizeOf(typeof(Header))];
+        private System.Windows.Forms.Timer lockTimer;
+        private string lastPublished;
         private Registration[] registrations;
         private IntPtr device;
 
@@ -131,7 +135,13 @@ public static class X98WindowsIndicators
                 if (device == IntPtr.Zero) throw new InvalidOperationException("Coleção de curso indisponível ou ambígua.");
                 Send("{\"kind\":\"ready\"}");
             }
-            else Publish();
+            else
+            {
+                lockTimer = new System.Windows.Forms.Timer { Interval = 60 };
+                lockTimer.Tick += (sender, args) => Publish();
+                lockTimer.Start();
+                Publish();
+            }
         }
 
         protected override void WndProc(ref Message message)
@@ -194,7 +204,13 @@ public static class X98WindowsIndicators
 
         private void Publish()
         {
-            Send("{\"W\":" + JsonValue(state.W) + ",\"OS\":" + JsonValue(state.OS) + "}");
+            bool connected = device != IntPtr.Zero;
+            string line = "{\"W\":" + JsonValue(state.W) + ",\"OS\":" + JsonValue(state.OS) +
+                ",\"NumLock\":" + JsonValue(connected ? (bool?)((GetKeyState(VirtualNumLock) & 1) != 0) : null) +
+                ",\"CapsLock\":" + JsonValue(connected ? (bool?)((GetKeyState(VirtualCapsLock) & 1) != 0) : null) + "}";
+            if (line == lastPublished) return;
+            lastPublished = line;
+            Send(line);
         }
 
         private static void Send(string line)
@@ -205,6 +221,7 @@ public static class X98WindowsIndicators
 
         public void Dispose()
         {
+            if (lockTimer != null) lockTimer.Dispose();
             if (Handle == IntPtr.Zero || registrations == null) return;
             for (int i = 0; i < registrations.Length; i++)
             {
@@ -238,6 +255,8 @@ public static class X98WindowsIndicators
     private static extern uint GetRawInputDeviceList([Out] Device[] devices, ref uint count, uint size);
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetRawInputData(IntPtr handle, uint command, [Out] byte[] data, ref uint size, uint headerSize);
+    [DllImport("user32.dll")]
+    private static extern short GetKeyState(int virtualKey);
     [DllImport("user32.dll", SetLastError = true, ExactSpelling = true)]
     private static extern uint GetRawInputDeviceInfoW(IntPtr device, uint command, [In, Out] byte[] data, ref uint size);
 }
