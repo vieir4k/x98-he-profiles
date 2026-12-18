@@ -2386,14 +2386,11 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 #app .x98-live-test { height:100%; align-self:flex-start; padding-top:24px; }
 #app .x98-live-test .x98-workbench-head h1 { font-size:22px; }
 #app .x98-live-test .x98-workbench-head { flex-wrap:wrap; }
-#app .x98-calibration-board [data-calibrated] > .x98-preview-cap {
-  stroke:#83dfb4; stroke-width:2; stroke-opacity:1;
-}
-#app .x98-calibration-board [data-calibrated] > .x98-keycap-legend { fill:#a6ecc7; }
 #app .x98-calibration-panel { padding:14px 16px; }
 #app .x98-calibration-panel p { margin:5px 0 12px; color:var(--bench-muted); }
 #app .x98-calibration-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:10px 14px; }
-#app .x98-calibration-actions span { margin-inline-end:auto; font-variant-numeric:tabular-nums; }
+#app .x98-calibration-progress { display:grid; gap:3px; margin-inline-end:auto; font-variant-numeric:tabular-nums; }
+#app .x98-calibration-progress small { color:var(--bench-muted); }
 #app .x98-course-bench label[for="x98-calibration-travel"] { color:var(--bench-muted); margin-top:8px; }
 #app #x98-calibration-travel { width:100%; height:10px; accent-color:var(--x98-yellow); }
 #app .x98-icon-action {
@@ -2829,6 +2826,16 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
   fill:#141519; fill-opacity:.35;
 }
 #app .x98-preview-board.x98-star-black .x98-preview-cap { stroke-width:1.3px; }
+#app .x98-live-test .x98-calibration-board .x98-preview-board [data-calibrated][data-key] > .x98-preview-cap {
+  stroke:#68ffab; stroke-width:2px; stroke-opacity:1;
+  vector-effect:non-scaling-stroke; filter:drop-shadow(0 0 2px #68ffab70);
+}
+#app .x98-calibration-board [data-calibrated] > .x98-keycap-legend { fill:#c0f5d7; }
+@media (forced-colors:active) {
+  #app .x98-live-test .x98-calibration-board .x98-preview-board [data-calibrated][data-key] > .x98-preview-cap {
+    forced-color-adjust:none; stroke:Highlight; filter:none;
+  }
+}
 #app .x98-preview-board text {
   fill:#faf3dc; font-weight:650; stroke:#121416; stroke-width:2px;
   stroke-linejoin:round; paint-order:stroke; pointer-events:none;

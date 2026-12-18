@@ -2391,8 +2391,9 @@ function ProfileX98Calibration({onBusy}){
     const busy=phase==="starting"||phase==="running"||phase==="finishing";
     ze(busy,24);
     const visibleFrame=phase==="running"?frame:null;
-    const frameRef=h.useRef(visibleFrame);
-    frameRef.current=visibleFrame;
+    const boardFrame=h.useMemo(()=>phase==="done"&&frame?{completed:frame.completed}:visibleFrame,[phase,frame,visibleFrame]);
+    const frameRef=h.useRef(boardFrame);
+    frameRef.current=boardFrame;
     const draw=frame=>apply.current?.({pressed:[],testing:Boolean(frame),actuation:frame?.motion,completed:frame?.completed});
     h.useEffect(()=>{
         let active=true;
@@ -2404,7 +2405,7 @@ function ProfileX98Calibration({onBusy}){
         }).catch(()=>{});
         return()=>{active=false;apply.current=null};
     },[]);
-    h.useEffect(()=>{draw(visibleFrame)},[visibleFrame]);
+    h.useEffect(()=>{draw(boardFrame)},[boardFrame]);
     h.useEffect(()=>{onBusy(busy)},[busy,onBusy]);
     h.useEffect(()=>()=>{if(sessionRef.current)sessionRef.current.stop=true},[]);
     h.useEffect(()=>{
@@ -2453,7 +2454,10 @@ function ProfileX98Calibration({onBusy}){
                         (pt?"Conecte o X98 HE por USB para calibrar.":"Connect the X98 HE by USB to calibrate.")):
                     (pt?"Solte todas as teclas antes de iniciar. A calibração ajusta os sensores do teclado.":"Release all keys before starting. Calibration adjusts the keyboard sensors."))}),
                 d.jsxs("div",{className:"x98-calibration-actions",children:[
-                    count&&d.jsx("span",{children:(frame.total?completed+" / "+frame.total:completed)+" "+(pt?"teclas concluídas":"keys completed")}),
+                    count&&d.jsxs("div",{className:"x98-calibration-progress",children:[
+                        d.jsx("span",{children:completed+" / "+frame.total+" "+(pt?"teclas concluídas":"keys completed")}),
+                        completed>0&&d.jsx("small",{children:pt?"Contorno verde indica tecla calibrada.":"A green outline marks a calibrated key."})
+                    ]}),
                     d.jsx("button",{type:"button","data-slot":"button","data-variant":"default",ref:action,
                         disabled:busy?phase==="finishing"||session.stop:!allowed||!physicalKeys,
                         onClick:()=>{
