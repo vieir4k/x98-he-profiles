@@ -2296,13 +2296,13 @@ function x98CanCalibrate(device){
     return window.x98Preview?.transport!=="snapshot-only"&&Number(device?.deviceType?.id)===2964&&
         device.deviceType.connect==="usb"&&device.isOnline&&Boolean(device.磁轴)&&!device.deviceType.other?.noMagneticSwitch;
 }
-function x98CalibrationFrame(entries,previous){
+function x98CalibrationFrame(entries,previous,physicalKeys){
     const motion=new Map(),completed=new Set(previous.completed);
     let latest=previous.latest,change=0;
     for(const item of entries){
         const code=ue.hidCodeMapHtmlCode(item.original,item.index||undefined);
         const value=item.行程值;
-        if(!code||!Number.isInteger(value)||value<0||value>1200)continue;
+        if(!physicalKeys.has(code)||!Number.isInteger(value)||value<0||value>1200)continue;
         // The OEM marks a key complete at 300 units on X98 HE V502.
         const fraction=Math.min(1,value/300);
         if(fraction>0)motion.set(code,{fraction,keycap:fraction*3.3});
@@ -2310,11 +2310,12 @@ function x98CalibrationFrame(entries,previous){
         const delta=Math.abs(fraction-(previous.motion.get(code)?.fraction??0));
         if(delta>change){latest=code;change=delta}
     }
-    return {motion,completed,latest,total:entries.length};
+    return {motion,completed,latest,total:physicalKeys.size};
 }
-function startX98Calibration(device){
-    if(!x98CanCalibrate(device)||x98CalibrationSessions.has(device)||device.磁轴.磁轴按键校准页面是否开启)return;
-    const session={device,phase:"starting",stop:false,frame:{motion:new Map(),completed:new Set(),latest:"",total:null}};
+function startX98Calibration(device,physicalKeys){
+    if(!physicalKeys?.size||!x98CanCalibrate(device)||x98CalibrationSessions.has(device)||device.磁轴.磁轴按键校准页面是否开启)return;
+    const session={device,physicalKeys,phase:"starting",stop:false,
+        frame:{motion:new Map(),completed:new Set(),latest:"",total:physicalKeys.size}};
     x98CalibrationSessions.set(device,session);
     return session;
 }
@@ -2338,7 +2339,7 @@ async function processX98Calibration(driver){
                 session.started=true;
                 await driver.dev.setJiaoZhunKaiGuan(true,entries=>{
                     if(!session.stop&&Array.isArray(entries)&&entries.length){
-                        session.frame=x98CalibrationFrame(entries,session.frame);
+                        session.frame=x98CalibrationFrame(entries,session.frame,session.physicalKeys);
                     }
                 });
                 session.phase="running";
@@ -2383,6 +2384,7 @@ function ProfileX98Calibration({onBusy}){
     const pt=v.languageCode==="pt",board=h.useRef(null),apply=h.useRef(null),sessionRef=h.useRef(null);
     const pad=h.useRef(null),action=h.useRef(null);
     const [session,setSession]=h.useState(null);
+    const [physicalKeys,setPhysicalKeys]=h.useState(null);
     const device=v.getCurrentDevice();
     const connected=device?.isOnline;
     const phase=session?.phase??"ready",frame=session?.frame;
@@ -2394,9 +2396,10 @@ function ProfileX98Calibration({onBusy}){
     const draw=frame=>apply.current?.({pressed:[],testing:Boolean(frame),actuation:frame?.motion,completed:frame?.completed});
     h.useEffect(()=>{
         let active=true;
-        import("./perfis-x98he.mjs").then(({mountX98Activity})=>{
+        import("./perfis-x98he.mjs").then(({mountX98Activity,x98KeyLayout})=>{
             if(!active||!board.current)return;
             apply.current=mountX98Activity(board.current);
+            setPhysicalKeys(new Set(x98KeyLayout().map(([code])=>code)));
             draw(frameRef.current);
         }).catch(()=>{});
         return()=>{active=false;apply.current=null};
@@ -2452,13 +2455,13 @@ function ProfileX98Calibration({onBusy}){
                 d.jsxs("div",{className:"x98-calibration-actions",children:[
                     count&&d.jsx("span",{children:(frame.total?completed+" / "+frame.total:completed)+" "+(pt?"teclas concluídas":"keys completed")}),
                     d.jsx("button",{type:"button","data-slot":"button","data-variant":"default",ref:action,
-                        disabled:busy?phase==="finishing"||session.stop:!allowed,
+                        disabled:busy?phase==="finishing"||session.stop:!allowed||!physicalKeys,
                         onClick:()=>{
                             if(busy){
                                 if(frame.total&&completed<frame.total&&!window.confirm(pt?"Ainda há teclas sem concluir. Encerrar a calibração?":"Some keys are unfinished. End calibration?"))return;
                                 session.stop=true;
                             }else{
-                                const requested=startX98Calibration(device);
+                                const requested=startX98Calibration(device,physicalKeys);
                                 if(requested){sessionRef.current=requested;setSession(requested)}
                             }
                         },children:phase==="starting"?(pt?"Cancelar":"Cancel"):
@@ -4872,7 +4875,7 @@ function X98ZoneEditor({editor,ready,busy,paint,presets}){
     const [notice,note]=h.useState("");
     const valid=/^#[0-9a-f]{6}$/i.test(hex);
     const currentKeys=b.keyboardState?.keys??{};
-    const geometry=rgbTools?.x98RgbKeyLayout();
+    const geometry=rgbTools?.x98KeyLayout();
     const keys=geometry?geometry.map(([key])=>key).filter(key=>currentKeys[key]):Object.keys(currentKeys);
     const save=next=>{
         try{localStorage.setItem(storage,JSON.stringify(next));setLibrary(next);return true}
@@ -6200,6 +6203,11 @@ $globalRateCandidateHashes = @{
     'js/perfis-x98he.mjs' = 'F7DABC5AE56EDF5B252CD809C2E5C4C4A9200AF6695CEE9F3A741EF344F7BC6C'
     'assets/perfis-x98he.css' = '4E648948C9B947FDFA3C39ACE7999BDA50D009B4FDA2E068985A32E30D0620DB'
 }
+$uxCandidateMatch = $true
+$uxCandidateHashes = $globalRateCandidateHashes.Clone()
+$uxCandidateHashes['js/index.b078bf5f.js'] = '591640E7BF121619CCA6B252F328989184ECAA5020064082E177642C2E36ECB5'
+$uxCandidateHashes['js/perfis-x98he.mjs'] = '409061506C3E44129C5AFF0C489E396DB4277898051C377F2174304B693B48FB'
+$uxCandidateHashes['assets/perfis-x98he.css'] = 'F4748D8B6D7526494E5EBE0F3E4223C07F2B905B8B3C3003C25DC173F7AE0975'
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
     foreach ($relative in $targets.Keys) {
@@ -6219,6 +6227,9 @@ try {
         }
         if ($globalRateCandidateMatch -and !(Test-X98PriorCandidateText $targets[$relative] $globalRateCandidateHashes[$relative] (2L * $generated[$relative].Length))) {
             $globalRateCandidateMatch = $false
+        }
+        if ($uxCandidateMatch -and !(Test-X98PriorCandidateText $targets[$relative] $uxCandidateHashes[$relative] (2L * $generated[$relative].Length))) {
+            $uxCandidateMatch = $false
         }
         $matchesGenerated = $actual -eq $expected -or (Test-X98CandidateText $targets[$relative] $generated[$relative])
         if (!$matchesGenerated) { $currentMatch = $false }
@@ -6247,7 +6258,7 @@ try {
         }
     }
 } finally { $sha.Dispose() }
-if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$p1CandidateMatch -and !$stableCandidateMatch -and !$previousRateMatch -and !$priorDiagnosticsMatch -and !$usbSummaryMatch -and !$quickTestCandidateMatch -and !$confirmedRateCandidateMatch -and !$globalRateCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
+if (!$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$p1CandidateMatch -and !$stableCandidateMatch -and !$previousRateMatch -and !$priorDiagnosticsMatch -and !$usbSummaryMatch -and !$quickTestCandidateMatch -and !$confirmedRateCandidateMatch -and !$globalRateCandidateMatch -and !$uxCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
 if ($Remover -and $cleanMatch) {
     Write-Output 'A interface original já está presente.'
     return

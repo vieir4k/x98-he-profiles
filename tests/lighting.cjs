@@ -209,7 +209,9 @@ async function verifyColorFills() {
     const module = fs.readFileSync(path.join(__dirname, '..', 'perfis.mjs'), 'utf8');
     const source = module.slice(module.indexOf('const previewGeometry ='), module.indexOf('const effectPreviews ='))
         .replaceAll('export function','function');
-    const fill = Function(source + ';return x98MakeColorFill')();
+    const {fill,layout} = Function(source + ';return {fill:x98MakeColorFill,layout:x98KeyLayout}')();
+    assert.equal(layout().length,102);
+    assert.equal(new Set(layout().map(([key])=>key)).size,102);
     const keys = { KeyA:{keyColor:0}, KeyS:{keyColor:0}, KeyD:{keyColor:0}, F12:{keyColor:0x221100} };
     const horizontal = fill(['KeyD','KeyA','KeyS'],0x000000,0xffffff,'horizontal');
     assert.deepEqual([...horizontal], [['KeyA',0],['KeyS',0x808080],['KeyD',0xffffff]]);

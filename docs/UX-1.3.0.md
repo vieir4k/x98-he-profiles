@@ -20,6 +20,7 @@
 - **Ler camada** informa que a leitura substitui a prévia. **Gravar na camada** informa que envia as cores fixas ao teclado. As ações de conta ficam num grupo que quebra linha em janelas estreitas.
 - O formulário de conta usa os serviços existentes, conserva a recuperação de senha e usa campos com rótulos persistentes, foco visível e retorno de erro. O diálogo tem tema do app, navegação por teclado e fechamento por Esc.
 - A sincronização de pintura usa um índice das teclas do quadro em vez de procurar cada tecla na lista inteira. A melhora cobre essa operação. O impacto no desempenho do app completo ainda precisa de uma medição na sessão desktop.
+- O progresso da calibração usa as 102 teclas da disposição física. O pacote do firmware inclui posições reservadas que ficavam visíveis na contagem.
 
 ## Revisão dos controles
 

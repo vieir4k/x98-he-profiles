@@ -671,16 +671,16 @@ const previewGeometry = [
     [["ControlLeft",1,240,48,40],["MetaLeft",55,240,48,40],["AltLeft",109,240,48,40],["Space",163,240,292,40],["AltRight",461,240,40,40],["Fn",507,240,40,40],["ControlRight",553,240,40,40],["ArrowLeft",607,240,40,40],["ArrowDown",653,240,40,40],["ArrowRight",699,240,40,40],["Numpad0",753,240,84,40],["NumpadDecimal",845,240,40,40]]
 ];
 
-const rgbKeyLayout = previewGeometry.flat();
+const physicalKeyLayout = previewGeometry.flat();
 
-export function x98RgbKeyLayout() {
-    return rgbKeyLayout;
+export function x98KeyLayout() {
+    return physicalKeyLayout;
 }
 
 export function x98MakeColorFill(codes, first, second, pattern) {
     if (pattern === "solid") return new Map();
     const selected = new Set(codes);
-    const keys = rgbKeyLayout.filter(([code]) => selected.has(code));
+    const keys = physicalKeyLayout.filter(([code]) => selected.has(code));
     if (pattern === "alternating") {
         return new Map(keys.map(([code], index) => [code, index % 2 ? second : first]));
     }

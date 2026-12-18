@@ -210,17 +210,19 @@ async function checkCalibrationHandoff(){
   }}};
   const {startX98Calibration,processX98Calibration}=Function("window","v","ue","Me",
     patch.slice(begin,end)+";return {startX98Calibration,processX98Calibration}")(
-    preview,{getCurrentDevice:()=>device},{hidCodeMapHtmlCode:()=>"KeyA"},
+    preview,{getCurrentDevice:()=>device},{hidCodeMapHtmlCode:hid=>hid===4?"KeyA":hid===5?"KeyB":"Reserved"},
     {async stopLight(){log.push("light off")},async startLight(){log.push("light resumed")}}
   );
+  const physicalKeys=new Set(["KeyA","KeyB"]);
   preview.x98Preview={transport:"snapshot-only"};
-  assert.equal(startX98Calibration(device),undefined);
+  assert.equal(startX98Calibration(device,physicalKeys),undefined);
   delete preview.x98Preview;
-  const cancelled=startX98Calibration(device);
+  assert.equal(startX98Calibration(device,new Set()),undefined);
+  const cancelled=startX98Calibration(device,physicalKeys);
   cancelled.stop=true;
   await processX98Calibration(driver);
   assert.deepEqual(log,[]);
-  const session=startX98Calibration(device);
+  const session=startX98Calibration(device,physicalKeys);
   await processX98Calibration(driver);
   assert.equal(session.phase,"starting");
   assert.deepEqual(log,[]);
@@ -228,8 +230,10 @@ async function checkCalibrationHandoff(){
   await processX98Calibration(driver);
   assert.deepEqual(log,["light off","start"]);
   assert.equal(session.phase,"running");
-  deliver([{original:4,index:0,行程值:150}]);
+  deliver([{original:4,index:0,行程值:150},...Array.from({length:127},()=>({original:0,index:0,行程值:300}))]);
+  assert.equal(session.frame.total,2);
   assert.equal(session.frame.motion.get("KeyA").fraction,.5);
+  assert.equal(session.frame.motion.has("Reserved"),false);
   assert.equal(session.frame.completed.size,0);
   deliver([{original:4,index:0,行程值:300}]);
   deliver([{original:4,index:0,行程值:0}]);
