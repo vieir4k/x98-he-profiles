@@ -1,5 +1,6 @@
 *.exe
 *.zip
+!/X98-Visuals.zip
 *.json
 *.png
 !docs/images/*.png

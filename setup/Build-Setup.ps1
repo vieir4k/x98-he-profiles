@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$OutputPath,
     [string]$CompilerPackage
 )
@@ -33,7 +33,7 @@ try {
         if (!(Test-Path -LiteralPath (Join-Path $framework $reference))) { throw 'Instale o .NET Framework 4.8 para compilar.' }
     }
 
-    $payload = 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css','Indicadores-Windows.cs'
+    $payload = 'Instalar-Perfis.ps1','Driver-Transaction.ps1','Release.psd1','perfis.mjs','interface.css','X98-Visuals.zip','Attack-Shark.svg','Indicadores-Windows.cs'
     $versionFile = Join-Path $staging 'Version.cs'
     $manifest = Join-Path $staging 'Patch-SHA256.psd1'
     $utf8 = New-Object Text.UTF8Encoding($true)
@@ -45,9 +45,11 @@ try {
     $manifestLines = @(foreach ($file in $payload) {
         $target=Join-Path $staging $file
         Copy-Item -LiteralPath (Join-Path $source $file) -Destination $target
-        $content=[IO.File]::ReadAllText($target).Replace([string][char]13+[char]10,[string][char]10).Replace([string][char]10,[string][char]13+[char]10)
-        $payloadEncoding=New-Object Text.UTF8Encoding(($file.EndsWith('.ps1') -or $file.EndsWith('.psd1')))
-        [IO.File]::WriteAllText($target,$content,$payloadEncoding)
+        if (!$file.EndsWith('.zip')) {
+            $content=[IO.File]::ReadAllText($target).Replace([string][char]13+[char]10,[string][char]10).Replace([string][char]10,[string][char]13+[char]10)
+            $payloadEncoding=New-Object Text.UTF8Encoding(($file.EndsWith('.ps1') -or $file.EndsWith('.psd1')))
+            [IO.File]::WriteAllText($target,$content,$payloadEncoding)
+        }
         "    '$file' = '$((Get-FileHash -LiteralPath $target).Hash)'"
     })
     [IO.File]::WriteAllText($manifest,("@{"+[char]10+($manifestLines -join [char]10)+[char]10+"}"+[char]10),$utf8)

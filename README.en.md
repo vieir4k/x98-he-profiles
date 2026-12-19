@@ -1,7 +1,5 @@
 # X98 HE Profiles
 
-[Local version 1.2.2 guide in Portuguese](docs/guia-1.2.2.md) · Public releases may differ.
-
 [Português](README.md) · [Changelog](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
 Independent modification for Attack Shark Driver v4 **3.1.12** on Windows, tested on the X98 HE with internal device ID **2964**. This project contains the patch installer, JavaScript, and CSS. Install the official driver separately.
@@ -22,10 +20,10 @@ To remove the patch, quit the driver, open the same `.exe`, and choose **Restaur
 
 ## Workspace
 
-- **Keyboard** groups mapping, magnetic switches, advanced keys and other settings. The report rate is in other settings. Fn and macro recording have separate workspaces.
-- **Lighting** has effects, per-key editing and saved work. The controls use the driver’s effect list and native color, speed and brightness settings. The shortcuts below the preview lead to magnetic switches, advanced keys and macros.
+- **Keyboard** groups mapping, actuation, advanced keys and the Fn layer. **Macros** is available from the main navigation.
+- **RGB Lighting** has Effects, RGB Studio and saved work. Use **Effects** to animate the entire keyboard. In **RGB Studio**, preview animations on painted keys and write a layer to send their static colors to the keyboard.
 - Use the top bar for quick switching or open **Gerenciar perfis**. In **Perfis**, select a position to preview it. **Em uso** marks the active slot.
-- **Settings** contains version information, updates, startup preferences and a confirmed factory reset. **Account** includes account information and password changes. Click outside the language menu or press Esc to dismiss it.
+- **Device** groups USB settings, version information, Quick Test, Calibration and recovery options. **Settings** holds app preferences. Open **Account** from the main navigation.
 
 ## Profiles and backups
 
@@ -46,8 +44,8 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 
 - With the slot active over USB, use **Mais → Revisar cópia do PC**. Review differences, then cancel or choose **Aplicar no teclado**.
 - The app checks the slot again and saves its previous contents before writing. **Histórico** keeps up to three versions per slot on the PC. Activate the original slot and choose **Revisar e recuperar**. Recovery uses the same confirmation flow. The snapshot covers the active RGB effect when readable. Other lighting and Fn layers are outside its scope.
-- Open **Configurações → Teclado e perfis → Diagnóstico USB** for the connection, firmware, last confirmed slot, and operation timings. **Ler slot ativo** retries the read. **Copiar diagnóstico** copies the report locally.
-- Open **Teste rápido** next to **RT Stab** in the Magnetic Switches travel settings. Focus the test area to see the last key and press/release counts. This reports Windows keyboard events. It does not measure physical travel or latency.
+- Open **Dispositivo → Conexão USB** to check the keyboard's polling rate and diagnostic details.
+- Open **Dispositivo → Teste rápido** to check key input and simultaneous presses. Open **Dispositivo → Calibração** to follow calibration progress for each key.
 
 [Recovery preview](docs/images/priority-recovery.png) · [USB diagnostics](docs/images/priority-usb.png) · [Quick test](docs/images/priority-quick-test.png)
 
@@ -59,9 +57,7 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 
 [More screenshots](docs/images) · [RGB editor in a smaller window](docs/images/rgb-compact.png)
 
-In **Light Edit**, **Save Static Light Effect** stores the preview under **My Works**. Enter a name and press Enter or choose **Save**. [View the dialog](docs/images/save-effect.png).
-
-Under **Paint by game**, choose CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends, or Dota 2 to color suggested keys with the pen color. Choosing another game replaces the previous preset and preserves the other preview colors. LoL uses the classic layout as a reference. **Key groups** contains WASD, arrows, numbers and F1–F12. Use **Write to Custom Layer** to send the result to the keyboard.
+In **RGB Studio**, choose a game preset such as CS2, LoL or Valorant to paint the suggested keys. Use the zones and fills menu for groups such as WASD or arrow keys. Save the painting under **My Works** to keep a copy on the PC.
 
 ## Development
 

@@ -208,12 +208,12 @@ async function checkCalibrationHandoff(){
     log.push(on?"start":"finish");
     if(on)deliver=callback;
   }}};
-  const {startX98Calibration,processX98Calibration}=Function("window","v","ue","Me",
-    patch.slice(begin,end)+";return {startX98Calibration,processX98Calibration}")(
-    preview,{getCurrentDevice:()=>device},{hidCodeMapHtmlCode:hid=>hid===4?"KeyA":hid===5?"KeyB":"Reserved"},
+  const {startX98Calibration,processX98Calibration,x98CalibrationResult}=Function("window","v","ue","Me",
+    patch.slice(begin,end)+";return {startX98Calibration,processX98Calibration,x98CalibrationResult}")(
+    preview,{getCurrentDevice:()=>device},{hidCodeMapHtmlCode:hid=>({4:"KeyA",5:"KeyB",6:"KeyC",7:"KeyD"})[hid]??"Reserved"},
     {async stopLight(){log.push("light off")},async startLight(){log.push("light resumed")}}
   );
-  const physicalKeys=new Set(["KeyA","KeyB"]);
+  const physicalKeys=new Set(["KeyA","KeyB","KeyC","KeyD"]);
   preview.x98Preview={transport:"snapshot-only"};
   assert.equal(startX98Calibration(device,physicalKeys),undefined);
   delete preview.x98Preview;
@@ -231,18 +231,29 @@ async function checkCalibrationHandoff(){
   assert.deepEqual(log,["light off","start"]);
   assert.equal(session.phase,"running");
   deliver([{original:4,index:0,行程值:150},...Array.from({length:127},()=>({original:0,index:0,行程值:300}))]);
-  assert.equal(session.frame.total,2);
+  assert.equal(session.frame.total,4);
   assert.equal(session.frame.motion.get("KeyA").fraction,.5);
   assert.equal(session.frame.motion.has("Reserved"),false);
   assert.equal(session.frame.completed.size,0);
-  deliver([{original:4,index:0,行程值:300}]);
+  deliver([{original:4,index:0,行程值:300},{original:5,index:0,行程值:225},
+    {original:7,index:0,行程值:305}]);
   deliver([{original:4,index:0,行程值:0}]);
   assert.equal(session.frame.motion.size,0);
   assert.ok(session.frame.completed.has("KeyA"));
+  assert.equal(session.frame.readings.get("KeyD").last,305,"An omitted key cannot confirm return to rest");
   session.stop=true;
   await processX98Calibration(driver);
   assert.deepEqual(log,["light off","start","finish","light resumed"]);
   assert.equal(session.phase,"done");
+  const result=x98CalibrationResult({...session,startedAt:1000,endedAt:12700});
+  assert.deepEqual(result,{total:4,completed:2,rested:1,short:[{code:"KeyB",percent:75}],
+    withoutRest:["KeyD"],unseen:["KeyC"],seconds:12});
+  const onlyGood=x98CalibrationResult({...session,physicalKeys:new Set(["KeyA"]),
+    frame:{...session.frame,completed:new Set(["KeyA"])}});
+  assert.equal(onlyGood.completed,1);
+  assert.equal(onlyGood.rested,1);
+  assert.equal(onlyGood.short.length+onlyGood.withoutRest.length+onlyGood.unseen.length,0);
+  console.log("PASS calibration result, full travel, explicit rest, weak travel, missing samples and elapsed time");
 }
 checkCalibrationHandoff().catch(error=>{console.error(error);process.exitCode=1});
 

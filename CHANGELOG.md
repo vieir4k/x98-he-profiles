@@ -1,5 +1,12 @@
 # Histórico de mudanças / Changelog
 
+## v1.3.0
+
+- Interface revisada com tela de dispositivos, painel inicial, navegação consistente e visual Star Black compartilhado entre as telas do teclado.
+- Estúdio RGB com perfis de jogo, pintura por tecla e prévia animada. A gravação de camada envia cores fixas por tecla. Os efeitos do teclado inteiro ficam na aba Efeitos.
+- Calibração e Teste rápido em Dispositivo, progresso de calibração por tecla e confirmação de troca de perfil na interface.
+- Instalador do Windows para o Attack Shark Driver v4 3.1.12 com validação dos arquivos e opção de restaurar o driver original.
+
 ## v1.3.0-rc.1
 
 - Candidata com restauração transacional do backup, comprovantes de aplicação por slot e recuperação de instalação interrompida.

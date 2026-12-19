@@ -171,7 +171,7 @@ internal sealed class Setup : Form
         var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "x98-setup-" + Guid.NewGuid().ToString("N")));
         try
         {
-            foreach (var file in new[] { PatchScript, "Driver-Transaction.ps1", "Release.psd1", "perfis.mjs", "interface.css", "Indicadores-Windows.cs", "Patch-SHA256.psd1" })
+            foreach (var file in new[] { PatchScript, "Driver-Transaction.ps1", "Release.psd1", "perfis.mjs", "interface.css", "X98-Visuals.zip", "Attack-Shark.svg", "Indicadores-Windows.cs", "Patch-SHA256.psd1" })
             {
                 var path = Path.Combine(directory.FullName, file);
                 using (var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(file))

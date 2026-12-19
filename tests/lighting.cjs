@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const installer = fs.readFileSync(path.join(__dirname, '..', 'Instalar-Perfis.ps1'), 'utf8');
 const start = installer.indexOf('const x98LightGroups={');
-const end = installer.indexOf('function ProfileX98LightTargets(){', start);
+const end = installer.indexOf('function useX98LightPaint(){', start);
 assert.ok(start >= 0 && end > start);
 const context = vm.createContext({});
 vm.runInContext(installer.slice(start, end), context);
@@ -73,6 +73,7 @@ async function verifySlotLighting() {
     };
     let physicalSlot = 0, actual = effect, picture = color(0xff0000), rejected = false, writes = 0;
     const storage = new Map(), events = new Map(), errors = [];
+    let now = 0;
     const app = { getCurrentDevice:() => device };
     const window = {
         addEventListener:(event, action) => events.set(event, action),
@@ -87,11 +88,12 @@ async function verifySlotLighting() {
         removeItem:key => storage.delete(key)
     };
     const source = installer.slice(installer.indexOf('function requestX98Lighting('), installer.indexOf('function ProfileX98Device('));
-    const api = Function('v', 'window', 'localStorage', 'CustomEvent', 'xe', `
+    const keyCodes = { hidCodeMapHtmlCode:hid => hid === 4 ? 'KeyA' : undefined };
+    const api = Function('v', 'window', 'localStorage', 'CustomEvent', 'xe', 'performance', 'ue', `
         const x98LightingRequests=new WeakMap(),x98SnapshotRequests=new WeakMap(),x98RestoreRequests=new WeakMap();
         ${source}
         return { trackX98Reset, notifyX98Profile, syncX98SlotLighting, rememberX98SlotLighting, readX98SlotLighting, requestX98Lighting, processX98Lighting, applyX98LightEffect };
-    `)(app, window, localStorage, CustomEvent, { error:message => errors.push(message) });
+    `)(app, window, localStorage, CustomEvent, { error:message => errors.push(message) }, { now:()=>now }, keyCodes);
     const driver = {
         dj:device, prevLight:effect,
         async getLight() { this.prevLight = actual; device.light.lightType = actual.type; },
@@ -112,6 +114,7 @@ async function verifySlotLighting() {
     async function switchTo(index) {
         physicalSlot = device.KB改键设置.当前按键层 = index;
         api.notifyX98Profile(device, index);
+        now += 200;
         await api.syncX98SlotLighting(driver);
     }
     async function setLighting(index, lighting) {
@@ -128,7 +131,15 @@ async function verifySlotLighting() {
     assert.deepEqual(refreshed.picture, color(0x09c389));
     assert.deepEqual(api.readX98SlotLighting()[0].picture, color(0xff0000));
     assert.equal(writes, writesBeforeRefresh);
-    await switchTo(1);
+    device.KB改键设置.当前按键层 = 1;
+    api.notifyX98Profile(device, 1);
+    assert.equal(await api.syncX98SlotLighting(driver), true, 'delay background RGB writes during a slot transition');
+    now += 200;
+    await api.syncX98SlotLighting(driver);
+    assert.equal(errors.length, 0, 'an interrupted background restore is not a write error');
+    assert.equal(writes, writesBeforeRefresh);
+    physicalSlot = 1;
+    await api.syncX98SlotLighting(driver);
     picture = color(0x0000ff);
     await api.rememberX98SlotLighting(driver, 1);
     await switchTo(0);
@@ -162,6 +173,40 @@ async function verifySlotLighting() {
     await api.processX98Lighting(driver);
     assert.equal(await applyCustom,true);
     assert.deepEqual(api.readX98SlotLighting()[1].picture,color(0x0000ff));
+    device.light.data={LightUserPicture:{...draft,亮度_value:0,亮度_max:4}};
+    const setStudioLayer=async (option, colors)=>{
+        const result=api.requestX98Lighting(device,1,undefined,{option,colors:new Map(colors)});
+        await api.processX98Lighting(driver);
+        return result;
+    };
+    const layer=await setStudioLayer(2,[['KeyA',0x22aa44]]);
+    assert.equal(layer.type,'LightUserPicture');
+    assert.equal(layer.option,2,'activate the exact layer that was written');
+    assert.equal(layer.bright,4,'make the new layer visible when its previous brightness was zero');
+    assert.deepEqual(layer.picture,color(0x22aa44));
+    assert.deepEqual(api.readX98SlotLighting()[1],layer);
+    const beforeInvalid=writes;
+    await assert.rejects(setStudioLayer(2,[['KeyA',0x22aa44],['Fn',1]]),/não correspondem/);
+    assert.equal(writes,beforeInvalid,'invalid painted keys must fail before USB writes');
+    const setPic=driver.dev.setLightPic;
+    driver.dev.setLightPic=async()=>true;
+    await assert.rejects(setStudioLayer(2,[['KeyA',0x445566]]),/diferem/);
+    assert.deepEqual(api.readX98SlotLighting()[1],layer,'save locally only after readback matches');
+    driver.dev.setLightPic=setPic;
+    device.deviceType.lightLayout.types.push({type:'LightWave'});
+    const nativeEffect=api.applyX98LightEffect(device,"LightWave",{...draft,亮度_value:4,速度_value:4});
+    await api.processX98Lighting(driver);
+    assert.equal(await nativeEffect,true);
+    assert.equal(actual.type,'LightWave');
+    assert.equal(actual.speed,4);
+    assert.equal(actual.bright,4);
+    assert.deepEqual(picture,layer.picture,'applying a native effect keeps the saved painting');
+    device.deviceType.lightLayout.types.push({type:'LightRipple'});
+    const ripple=api.applyX98LightEffect(device,"LightRipple",{...draft,速度_value:1});
+    await api.processX98Lighting(driver);
+    assert.equal(await ripple,true);
+    assert.equal(actual.type,'LightRipple','switching native effects sends the newly selected effect');
+    assert.equal(actual.speed,1);
     assert.equal(errors.length, 0);
     window.dispatchEvent(new CustomEvent('attackshark-x98he-reset', { detail:device }));
     assert.deepEqual(api.readX98SlotLighting(), [null, null, null, null]);

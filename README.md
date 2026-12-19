@@ -1,7 +1,5 @@
 # X98 HE Profiles
 
-[Guia da versão local 1.2.2](docs/guia-1.2.2.md) · A versão publicada pode ser diferente.
-
 [English](README.en.md) · [Histórico de mudanças](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
 Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, testada no X98 HE com ID interno **2964**. O projeto contém o instalador da modificação, JavaScript e CSS. Use a instalação oficial do fabricante como base.
@@ -22,10 +20,10 @@ Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **
 
 ## Como navegar
 
-- **Teclado** reúne Mapeamento, Switches magnéticos, Teclas avançadas e Outros ajustes. A taxa de comunicação fica em Outros ajustes. As teclas Fn e a gravação de macros mantêm áreas próprias.
-- **Iluminação** reúne Efeitos, Editar RGB e Meus trabalhos. Selecione um efeito à esquerda. A prévia à direita usa as cores do teclado. Os botões abaixo abrem os ajustes de switches, teclas avançadas e macros.
+- **Teclado** reúne Mapeamento, Acionamento, Teclas avançadas e Camada Fn. **Macros** fica na navegação principal.
+- **Iluminação RGB** reúne Efeitos, Estúdio RGB e Meus trabalhos. Use **Efeitos** para animar o teclado inteiro. No **Estúdio RGB**, experimente animações nas teclas pintadas e use **Gravar na camada** para enviar as cores fixas ao teclado.
 - O seletor da barra superior permite trocar rapidamente de perfil ou abrir **Gerenciar perfis**. Em **Perfis**, selecione uma posição para conferir a prévia. **Em uso** identifica o perfil ativo.
-- **Configurações** reúne versões, atualizações, inicialização e restauração de fábrica. Restaurar pede confirmação. **Conta** reúne dados de cadastro e troca de senha. O menu de idioma fecha com Esc ou ao clicar fora.
+- **Dispositivo** reúne a conexão USB, as versões, o Teste rápido, a Calibração e as opções de recuperação. **Configurações** reúne preferências do aplicativo. **Conta** abre pelo menu principal.
 
 ## Perfis e backups
 
@@ -46,8 +44,8 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 
 - Ative o slot por USB. Abra **Mais → Revisar cópia do PC** para revisar as diferenças. Cancele para sair ou confirme em **Aplicar no teclado**.
 - Ao confirmar, o app relê o slot e guarda a versão anterior antes de escrever. **Histórico** mantém até três versões por slot no PC. Ative o slot original, escolha **Revisar e recuperar** e confira a comparação. O histórico segue a mesma confirmação de gravação. Fn e outras camadas RGB ficam fora dessa cópia.
-- **Configurações → Teclado e perfis → Diagnóstico USB** mostra firmware, conexão, último slot confirmado, etapa e tempo das operações da sessão. **Ler slot ativo** é uma leitura com o teclado conectado. **Copiar diagnóstico** copia o texto para a área de transferência. Se uma gravação expirar ou tiver resultado parcial, confira o slot com uma nova leitura antes de repetir.
-- Em **Teclado → Switches magnéticos → Curso das teclas**, abra **Teste rápido** ao lado de **RT Stab**. Com a área em foco, pressione as teclas para ver a última tecla e as contagens de pressão e soltura. O teste registra os eventos que chegam ao app. A medição física do curso e da latência exige outro método.
+- Em **Dispositivo → Conexão USB**, confira a taxa de comunicação e os dados de diagnóstico do teclado.
+- Em **Dispositivo → Teste rápido**, pressione teclas para conferir a leitura e a simultaneidade. Em **Dispositivo → Calibração**, acompanhe o progresso por tecla.
 
 [Comparação de recuperação](docs/images/priority-recovery.png) · [Diagnóstico USB](docs/images/priority-usb.png) · [Teste rápido](docs/images/priority-quick-test.png)
 
@@ -59,9 +57,7 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 
 [Mais capturas](docs/images) · [Editor RGB em janela menor](docs/images/rgb-compact.png)
 
-Em Editar RGB, **Salvar efeito estático** guarda a prévia em **Meus trabalhos**. Digite um nome e pressione Enter ou escolha **Salvar**. [Ver diálogo](docs/images/save-effect.png).
-
-Em **Pintar por jogo**, escolha CS2, LoL, Valorant, Rainbow Six Siege, Apex Legends ou Dota 2 para colorir as teclas sugeridas com a cor da caneta. Ao escolher outro jogo, o app substitui o preset anterior e preserva as demais cores da prévia. LoL usa o layout clássico como referência. **Grupos** mantém WASD, setas, números e F1–F12. Use **Gravar na camada** para enviar o resultado ao teclado.
+No **Estúdio RGB**, escolha um **Perfil de jogo** como CS2, LoL ou Valorant para pintar as teclas sugeridas. Em **Zonas e preenchimentos**, selecione grupos como WASD ou as setas. Use **Salvar em Meus trabalhos** para guardar a pintura no PC.
 
 ## Desenvolvimento
 

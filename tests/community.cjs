@@ -52,7 +52,7 @@ async function test() {
         section(panel,"const deviceId","function download(")+
         section(panel,"function describeBackup","export function activateSlot")+
         "const stopped=false;let slots,catalog=[];"+
-        section(panel,"    function save(index, item)", "    function exportOne")+
+        section(panel,"    function save(index, item,", "    function exportOne")+
         section(panel,"    function assertActive","    async function resetSlot")+
         "return {init:async()=>slots=await readSlots(),importPublication,readRecovery}";
     const api = Function("app","window","localStorage","paths","records","ui","ask","status",

@@ -21,6 +21,12 @@ O parâmetro `-CompleteSnapCapture` aceita a captura de bancada anterior com 315
 
 A captura fica no PC fora do Git. As respostas incluem os mapeamentos dos quatro slots, atuação e Rapid Trigger do slot ativo, modos magnéticos e o efeito e parâmetros básicos de RGB. Cores por tecla, conteúdo de macros, Fn e configurações magnéticas dos demais slots ficam fora do plano. A atualização automática da janela acompanha as capturas publicadas no PC. Cada leitura física requer a execução do coletor autorizado.
 
+## Revisão visual do aplicativo
+
+`auditar-interface.cjs` é um módulo para o Electron de homologação. A função recebe a janela protegida, a pasta da execução e o gravador de JSON do lançador. O módulo exige o fixture sintético, o WebHID bloqueado e a ausência de bridge nativa no renderer. Use duas cópias isoladas, uma com a versão de origem e outra com a versão candidata, para gravar resultados em pastas diferentes. A opção `--x98-audit-interactions` repete as verificações de interação aproveitando o levantamento visual da mesma cópia.
+
+O roteiro captura 23 vistas em quatro tamanhos de janela e grava `auditoria-interface.json`. Esse JSON reúne regiões que extrapolam a largura, controles sem nome detectável, tempos de apresentação no DOM e resultados das verificações de foco, perfil e rascunho. A execução é um teste de interface em modo protegido. A leitura física continua sendo feita pelo coletor separado.
+
 ## Curso por tecla no Teste rápido
 
 `pwsh ./tools/read-only/Travel.ps1` executa cenários sintéticos de curso, eco, desconexão, mudança de slot e limites. O parâmetro `-ReadPhysical` inicia uma sessão separada, com o driver e o auxiliar OEM fechados. A sessão usa pedidos fixos de identificação, slot ativo e leitura magnética. O coletor repete os pontos de acionamento e verifica o slot a cada amostra antes de publicar valores. Cada sessão tem limite de 614 consultas e 90 segundos de observação. O modo de transmissão do teclado permanece desativado. [Referência das colunas magnéticas](https://github.com/dniminenn/sharkfin/blob/5402ec2/docs/PROTOCOL.md#magnetic-switches-fw)

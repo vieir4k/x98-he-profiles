@@ -318,7 +318,9 @@ function normalizeSlots(list) {
         const name = item.name ? profileName(item.name) : "";
         const profile = item.profile ? safeProfile(item.profile, name || undefined) : null;
         if (profile?.fn) throw new Error("Use um perfil de teclado, sem backup exclusivo da camada Fn.");
-        return { name: name || profile?.name || "", profile, needsRestore: Boolean(profile && item.needsRestore) };
+        const savedAt = profile && Number.isSafeInteger(item.savedAt) && item.savedAt > 0 && item.savedAt <= 8640000000000000
+            ? {savedAt:item.savedAt} : {};
+        return { name: name || profile?.name || "", profile, needsRestore: Boolean(profile && item.needsRestore), ...savedAt };
     });
 }
 
@@ -698,23 +700,23 @@ export function x98MakeColorFill(codes, first, second, pattern) {
 }
 
 const effectPreviews = {
-    LightWave: ["Onda", "wave", "motion"],
-    LightRipple: ["Ondulação", "radial", "motion"],
-    LightRaindrop: ["Gotas", "spark", "motion"],
-    LightSnake: ["Serpente", "snake", "motion"],
-    LightPressAction: ["Ao pressionar", "press", "reactive"],
-    LightConverage: ["Camadas", "layers", "motion"],
-    LightSineWave: ["Senoide", "sine", "motion"],
-    LightKaleidoscope: ["Caleidoscópio", "kaleidoscope", "motion"],
-    LightPressActionOff: ["Apagar ao pressionar", "press-off", "reactive"],
-    LightLineWave: ["Onda linear", "line", "motion"],
-    LightLaser: ["Laser", "laser", "motion"],
-    LightCircleWave: ["Onda circular", "orbit", "motion"],
-    LightDazzing: ["Cintilação", "dazzle", "motion"],
-    LightRainDown: ["Chuva", "rain", "motion"],
-    LightMeteor: ["Meteoro", "meteor", "motion"],
+    LightWave: ["Onda", "wave", "motion", "Wave"],
+    LightRipple: ["Ondulação", "radial", "motion", "Ripple"],
+    LightRaindrop: ["Gotas", "spark", "motion", "Raindrops"],
+    LightSnake: ["Serpente", "snake", "motion", "Snake"],
+    LightPressAction: ["Ao pressionar", "press", "reactive", "On press"],
+    LightConverage: ["Camadas", "layers", "motion", "Layers"],
+    LightSineWave: ["Senoide", "sine", "motion", "Sine wave"],
+    LightKaleidoscope: ["Caleidoscópio", "kaleidoscope", "motion", "Kaleidoscope"],
+    LightPressActionOff: ["Apagar ao pressionar", "press-off", "reactive", "Off on press"],
+    LightLineWave: ["Onda linear", "line", "motion", "Line wave"],
+    LightLaser: ["Laser", "laser", "motion", "Laser"],
+    LightCircleWave: ["Onda circular", "orbit", "motion", "Circular wave"],
+    LightDazzing: ["Cintilação", "dazzle", "motion", "Twinkle"],
+    LightRainDown: ["Chuva", "rain", "motion", "Rain"],
+    LightMeteor: ["Meteoro", "meteor", "motion", "Meteor"],
     LightAlwaysOn: ["Fixo", null, "color"],
-    LightBreath: ["Respiração", "breath", "color"],
+    LightBreath: ["Respiração", "breath", "color", "Breathe"],
     LightNeon: ["Néon", "neon", "color"],
     LightUserPicture: ["Camada personalizada", null, "color"],
     LightMusicFollow2: ["Música", "music", "external"],
@@ -728,6 +730,18 @@ function effectPreview(type) {
 
 export function x98LightingGroup(type) {
     return effectPreview(type)?.[2] ?? "motion";
+}
+
+export function x98PerKeyEffects(portuguese) {
+    return Object.entries(effectPreviews).flatMap(([type,[name,pattern,group,english]])=>{
+        if(group!=="motion"&&group!=="reactive"&&pattern!=="breath")return [];
+        return [{type,pattern,group:group==="reactive"?"reactive":"motion",label:portuguese?name:english}];
+    });
+}
+
+export function x98PerKeyEffectPhases(pattern) {
+    return new Map(previewGeometry.flatMap((keys,row)=>keys.map(([code,x,y],column)=>
+        [code,effectPhase(pattern,x,y,row,column,0).toFixed(3)])));
 }
 
 function effectPhase(pattern, x, y, row, column, variation) {
@@ -756,7 +770,30 @@ function effectPhase(pattern, x, y, row, column, variation) {
 const accentCaps = new Set(["Escape","Space","Enter","NumpadEnter","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
 const boardLabels = previewKeys.map(row=>row.split(" ").filter(token=>!/^\.\d/.test(token)&&token!=="1.2").map(token=>token.split(":")[0]));
 
-function paintPreview(board, label, paint, interactive=true) {
+const previewPaintTargets = new WeakMap();
+function paintPreview(board, label, paint, interactive=true, reuse=false) {
+    const targets=reuse&&previewPaintTargets.get(board);
+    if(targets && targets.root===board.firstElementChild) {
+        for(const target of targets.keys){
+            const {code,hid,x,y,row,column,node,ink,cap}=target;
+            const {color,opacity,phase=0}=paint(code,hid,x,y,row,column);
+            if(color!==target.color){
+                node.style.setProperty("--x98-led-color",color);
+                ink.setAttribute("fill",color);
+                cap.setAttribute("stroke",color);
+                target.color=color;
+            }
+            if(opacity!==target.opacity){
+                ink.setAttribute("opacity",opacity);
+                target.opacity=opacity;
+            }
+            if(phase!==target.phase){
+                node.style.setProperty("--phase",phase.toFixed(3));
+                target.phase=phase;
+            }
+        }
+        return;
+    }
     let svg = '<svg class="x98-board x98-preview-board" role="img" aria-label="'+label+'" viewBox="-16 -16 964 322" xmlns="http://www.w3.org/2000/svg">' +
         '<rect class="x98-preview-shell" x="-13" y="-12" width="958" height="314" rx="19" fill="#252932"/>';
     previewGeometry.forEach((line,row) => line.forEach(([code,x,y,width,height],column) => {
@@ -774,6 +811,15 @@ function paintPreview(board, label, paint, interactive=true) {
     const keys=[...previewBoardKeys(root).values()];
     for(const key of keys)x98EngraveKey(key);
     if(interactive)x98BindKeyFeedback(root,keys,false,true);
+    if(reuse){
+        const nodes=new Map(keys.map(({code,node})=>[code,node]));
+        previewPaintTargets.set(board,{root,keys:previewGeometry.flatMap((line,row)=>
+            line.map(([code,x,y],column)=>{
+                const node=nodes.get(code);
+                return {code,x,y,row,column,hid:keyRows[row][column],node,
+                    ink:node.querySelector(".x98-preview-ink"),cap:node.querySelector(".x98-preview-cap")};
+            }))});
+    }
 }
 
 function previewBoardKeys(root) {
@@ -885,10 +931,10 @@ export function previewX98Effect(board,settings){
     const lighting=layerWithoutColors
         ? {...safeLighting({...settings,type:"LightAlwaysOn"}),type:settings.type}
         : safeLighting(settings);
-    drawBoard(board,null,{profile:{lighting}},0,true);
+    drawBoard(board,null,{profile:{lighting}},0,true,true);
 }
 
-function drawBoard(board, legend, entry, index, copyOnly=false) {
+function drawBoard(board, legend, entry, index, copyOnly=false, reuse=false) {
     let cached;
     try { if(!copyOnly)cached = safeLighting(readX98SlotLighting()[index]); } catch { /* Ignore invalid local previews. */ }
     if (copyOnly) cached = null;
@@ -903,7 +949,7 @@ function drawBoard(board, legend, entry, index, copyOnly=false) {
         legend.title = "Prévia estática das últimas cores salvas. O brilho e as animações podem variar no teclado.";
     }
     board.dataset.rgbRim="";
-    paintPreview(board,"Prévia do X98 HE Star Black",paint);
+    paintPreview(board,"Prévia do X98 HE Star Black",paint,true,reuse);
     setPreviewMotion(board,legend,rgb,!cached);
     if(legend&&group==="external")legend.textContent=(effectName??"")+" · Sinal de exemplo";
 }
@@ -935,7 +981,7 @@ function slotBackupLabel(entry) {
     return state + (entry.profile.lighting ? " · Com RGB" : " · Sem RGB");
 }
 
-export function mountProfiles(host, target, showDownloads, incoming) {
+export function mountProfiles(host, target, showDownloads, incoming, onDiagnosticEnd) {
     const panel = document.createElement("div");
     panel.className = "attackshark-slots";
     panel.innerHTML = `
@@ -943,6 +989,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             <header>
                 <h1 id="x98-bank-title">Perfis do teclado</h1>
                 <div class="slot-actions">
+                    <button type="button" data-slot="button" data-variant="outline" data-auto-profiles data-focus="auto" aria-haspopup="dialog">Perfis automáticos</button>
                     <button type="button" data-slot="button" data-variant="outline" data-all data-focus="backup" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>Cópias e histórico</button>
                 </div>
             </header>
@@ -957,7 +1004,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
                 <section class="x98-detail" aria-label="Perfil selecionado">
                     <p class="x98-caption"></p>
                     <div class="x98-detail-head"><div class="x98-slot-title"></div><div data-more></div></div>
-                    <div class="x98-detail-foot"><span data-copy-state></span><div class="slot-actions" data-profile-actions></div></div>
+                    <div class="x98-detail-foot"><div class="x98-copy-meta"><span data-copy-state></span><time data-copy-date hidden></time></div><div class="slot-actions" data-profile-actions></div></div>
                     <div class="x98-board-wrap">
                         <div data-board></div>
                         <div class="x98-board-label"><span data-effect></span><button type="button" data-light>Editar iluminação</button></div>
@@ -1198,11 +1245,12 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         return wrapper;
     }
 
-    function save(index, item) {
+    function save(index, item, recordCopyTime = true) {
         const previous = slots[index].profile;
         const updatedCatalog = previous && previous !== item.profile && !sameValue(previous,item.profile)
             ? addToCatalog(catalog,[previous],index) : catalog;
-        commitLocalChanges(updatedCatalog,slots.map((value,position) => position === index ? item : value));
+        const next = item.profile && recordCopyTime ? {...item,savedAt:Date.now()} : item;
+        commitLocalChanges(updatedCatalog,slots.map((value,position) => position === index ? next : value));
         draft = undefined;
     }
 
@@ -1677,6 +1725,10 @@ export function mountProfiles(host, target, showDownloads, incoming) {
 
     const recoveryDialog = find("[data-recovery-dialog]");
     const diagnosticDialog = find("[data-diagnostic-dialog]");
+    if (onDiagnosticEnd) {
+        for (const child of panel.children) if (child !== diagnosticDialog) child.hidden = true;
+        diagnosticDialog.addEventListener("close", () => onDiagnosticEnd(), { once: true });
+    }
     const unbindBackdrops = [
         bindX98Backdrop(confirmation,()=>finish(false)),
         bindX98Backdrop(recoveryDialog,()=>recoveryDialog.close()),
@@ -2040,6 +2092,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     }
 
     find("[data-all]").onclick = () => showRecovery("copies");
+    find("[data-auto-profiles]").onclick = () => openRules();
     for (const tab of panel.querySelectorAll("[data-tab]")) tab.onclick = () => showRecovery(tab.dataset.tab);
     find("[data-close-recovery]").onclick = ()=>recoveryDialog.close();
     panel.addEventListener("x98-open-diagnostics",()=>{if(!busy)openDiagnostics()});
@@ -2228,7 +2281,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         };
         const commit = () => run(() => {
             const name = profileName(input.value || defaultName(index));
-            save(index, { ...entry, name, profile: entry.profile && safeProfile(entry.profile, name) });
+            save(index, { ...entry, name, profile: entry.profile && safeProfile(entry.profile, name) }, false);
             editing = null;
             status("Nome atualizado no app.");
         });
@@ -2270,11 +2323,13 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     });
     find("[data-slot-list]").append(...slotButtons.map(({pick})=>pick));
 
+    const copyDate = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"});
     function render() {
         if (stopped) return;
         dismissMenus();
         panel.setAttribute("aria-busy", String(busy || !ready));
         find("[data-all]").disabled = busy || !ready;
+        find("[data-auto-profiles]").disabled = busy || !ready || !window.x98SwitchService;
         const focus = document.activeElement?.dataset?.focus;
         const disabled = busy || !ready;
         if (!indexes.includes(selectedSlot)) selectedSlot = indexes.includes(active) ? active : 0;
@@ -2282,7 +2337,7 @@ export function mountProfiles(host, target, showDownloads, incoming) {
             const entry=slots[i],{pick,label,name,badge}=slotButtons[i];
             const current=i===active;
             const title=entry.name||defaultName(i);
-            const state=[current&&"Em uso",entry.needsRestore&&"Cópia pendente"].filter(Boolean).join(" · ");
+            const state=[connected&&current&&"Em uso no teclado",entry.needsRestore&&"Aplicação pendente"].filter(Boolean).join(" · ");
             pick.disabled=disabled;
             pick.setAttribute("aria-pressed",String(i === selectedSlot));
             if(connected&&current)pick.setAttribute("aria-current","true");
@@ -2297,9 +2352,16 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         title.replaceChildren();
         actions.replaceChildren();
         renderSlotName(title, index, entry);
-        find(".x98-caption").textContent = "Slot "+(index+1)+" · "+(!connected?"Prévia offline":inUse?"Ativo no teclado":"Prévia · ativo no teclado: slot "+(active===null?"a confirmar":active+1));
-        find("[data-copy-state]").textContent = entry.needsRestore ? "Cópia pronta para aplicar" :
+        find(".x98-caption").textContent = "Slot "+(index+1)+" · "+(!connected?"Cópia offline":inUse?"Em uso no teclado":active===null?
+            "Slot ativo a confirmar":"Selecionado no app · teclado usa o slot "+(active+1));
+        find("[data-copy-state]").textContent = entry.needsRestore ? "Cópia no PC · aplicação pendente" :
             entry.profile ? "Cópia salva no PC" : "Sem cópia no PC";
+        const date = find("[data-copy-date]");
+        date.hidden = !entry.savedAt;
+        if(entry.savedAt){
+            date.dateTime=new Date(entry.savedAt).toISOString();
+            date.textContent=copyDate.format(entry.savedAt);
+        }
         const editLight = find("[data-light]");
         editLight.hidden = !inUse || entry.needsRestore;
         editLight.disabled = disabled;
@@ -2556,7 +2618,14 @@ export function mountProfiles(host, target, showDownloads, incoming) {
         ready = true;
         status("");
         render();
-        if (showDownloads==="diagnostics") {openDiagnostics();return;}
+        if (showDownloads==="diagnostics") {
+            if (onDiagnosticEnd && (!host.isConnected || document.querySelector("dialog[open]"))) {
+                onDiagnosticEnd();
+                return;
+            }
+            openDiagnostics();
+            return;
+        }
         if (showDownloads==="history") {showRecovery("history");return;}
         if (showDownloads==="backups") {showRecovery("copies");return;}
         if (showDownloads==="auto") {openRules();return;}
@@ -2571,6 +2640,10 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     }).catch(showBackupReadError);
     function showBackupReadError(error) {
         if (stopped) return;
+        if (onDiagnosticEnd) {
+            onDiagnosticEnd(error);
+            return;
+        }
         status(error instanceof SyntaxError ? "Não foi possível ler os perfis salvos no PC." : error.message,true);
         find(".slot-status").append(" ",button("Exportar dados para recuperação",exportBackupRecovery,false));
     }
@@ -2591,6 +2664,33 @@ export function mountProfiles(host, target, showDownloads, incoming) {
     };
 }
 
+
+export function openStandaloneDiagnostics(origin) {
+    const existing = document.querySelector(".attackshark-profile-page .attackshark-slots");
+    if (existing) {
+        existing.dispatchEvent(new Event("x98-open-diagnostics"));
+        return Promise.resolve();
+    }
+    const stage = document.querySelector(".x98-stage");
+    if (!stage) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const host = document.createElement("div");
+        host.className = "x98-standalone-diagnostics";
+        stage.append(host);
+        let cleanup;
+        const finish = error => {
+            cleanup?.();
+            host.remove();
+            if (origin.isConnected) origin.focus({ preventScroll: true });
+            if (error) reject(error); else resolve();
+        };
+        try {
+            cleanup = mountProfiles(host, undefined, "diagnostics", undefined, finish);
+        } catch (error) {
+            finish(error);
+        }
+    });
+}
 
 export function recoverLocalBackup() { return undoBackupTransaction(); }
 export function exportBackupRecovery() { download(backupRecoveryData(),"x98he-recuperacao-local.json"); }

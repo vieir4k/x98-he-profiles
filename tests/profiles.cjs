@@ -257,6 +257,18 @@ async function apply(mode) {
   assert.equal(label({profile:{}}), "Cópia no PC · Sem RGB");
   assert.equal(label({profile:before}), "Cópia no PC · Com RGB");
   assert.equal(label({profile:before,needsRestore:true}), "Pronto para gravar · Com RGB");
+  const formatSlots = Function("profileName","safeProfile","object",
+    panel.slice(panel.indexOf("function normalizeSlots("),panel.indexOf("function catalogProfile("))+";return normalizeSlots")(
+    name=>name,profile=>profile,value=>!!value&&typeof value==="object"
+  );
+  const slotFixture = Array.from({length:4},()=>({name:"Teste",profile:{name:"Teste"}}));
+  slotFixture[1] = {...slotFixture[1],savedAt:Date.UTC(2026,11,18),needsRestore:true};
+  slotFixture[2] = {...slotFixture[2],savedAt:"ontem"};
+  const restoredSlots=formatSlots(slotFixture);
+  assert.equal(restoredSlots[0].savedAt,undefined,"A legacy copy must not gain a fictitious date");
+  assert.equal(restoredSlots[1].savedAt,slotFixture[1].savedAt);
+  assert.equal(restoredSlots[1].needsRestore,true);
+  assert.equal(restoredSlots[2].savedAt,undefined);
   assert.equal(panel.match(/<button[^>]*data-origin="arts"/g)?.length, 1);
   assert.doesNotMatch(panel, /data-my-shares/);
   for (const tab of ["copies", "history", "archive"]) assert.ok(panel.includes(`data-tab="${tab}"`));
@@ -280,6 +292,28 @@ async function apply(mode) {
   assert.equal(routing.downloadsRequested(),true);
   ui.currentUser=null;
   assert.throws(()=>routing.openX98Community("arts"),/Entre na sua conta/);
+  const buildNav=Function(patch.slice(patch.indexOf("function x98NavTree("),patch.indexOf("function X98SideNav("))+
+    ";return x98NavTree")();
+  const icons=["x98-home","键盘设置","Fn层设置","宏编辑","灯光设置","本地配置","社区共享","个人中心","更多","x98-test","x98-settings"];
+  const pages=icons.map(icon=>({icon,text:icon,enabled:true}));
+  const {groups,account}=buildNav(pages,true,3);
+  assert.deepEqual(groups.map(({root})=>root.icon),[
+    "x98-home","键盘设置","灯光设置","宏编辑","本地配置","社区共享","更多","x98-settings"
+  ]);
+  assert.equal(account.icon,"个人中心");
+  assert.deepEqual(groups.find(({root})=>root.icon==="键盘设置").children,[]);
+  assert.deepEqual(groups.find(({root})=>root.icon==="社区共享").children,[]);
+  const {children:deviceLinks}=groups.find(({root})=>root.icon==="更多");
+  assert.deepEqual(deviceLinks.map(({icon,index,tab,testSection})=>[icon,index,tab,testSection]),[
+    ["x98-usb",1,3,undefined],
+    ["x98-test",9,undefined,"keys"],
+    ["x98-calibration",9,undefined,"calibration"]
+  ]);
+  const noDevice=buildNav(pages.map(page=>page.icon==="更多"?{...page,enabled:false}:page),true,3);
+  assert.ok(noDevice.groups.some(({root})=>root.icon==="x98-usb"),"USB remains reachable without the device overview");
+  assert.ok(noDevice.groups.some(({root})=>root.icon==="x98-calibration"),"Calibration remains reachable without the device overview");
+  const noKeyboard=buildNav(pages.map(page=>page.icon==="键盘设置"?{...page,enabled:false}:page),true,3);
+  assert.ok(noKeyboard.groups.some(({root})=>root.icon==="Fn层设置"),"Fn remains reachable without the keyboard workspace");
   console.log("PASS profile writes, RGB import, slot changes and Community navigation");
 })().catch((e) => {
   console.error(e);
