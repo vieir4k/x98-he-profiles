@@ -174,8 +174,8 @@ async function verifySlotLighting() {
     assert.equal(await applyCustom,true);
     assert.deepEqual(api.readX98SlotLighting()[1].picture,color(0x0000ff));
     device.light.data={LightUserPicture:{...draft,亮度_value:0,亮度_max:4}};
-    const setStudioLayer=async (option, colors)=>{
-        const result=api.requestX98Lighting(device,1,undefined,{option,colors:new Map(colors)});
+    const setStudioLayer=async (option, colors, bright)=>{
+        const result=api.requestX98Lighting(device,1,undefined,{option,colors:new Map(colors),bright});
         await api.processX98Lighting(driver);
         return result;
     };
@@ -185,13 +185,20 @@ async function verifySlotLighting() {
     assert.equal(layer.bright,4,'make the new layer visible when its previous brightness was zero');
     assert.deepEqual(layer.picture,color(0x22aa44));
     assert.deepEqual(api.readX98SlotLighting()[1],layer);
+    const dimmed=await setStudioLayer(2,[['KeyA',0x22aa44]],2);
+    assert.equal(dimmed.bright,2);
+    assert.deepEqual(dimmed.picture,layer.picture,'dimming keeps the original per-key colors');
+    const dark=await setStudioLayer(2,[['KeyA',0x22aa44]],0);
+    assert.equal(dark.bright,0,'a deliberately selected zero stays off');
+    assert.deepEqual(api.readX98SlotLighting()[1],dark);
     const beforeInvalid=writes;
+    await assert.rejects(setStudioLayer(2,[['KeyA',0x22aa44]],5),/intensidade/);
     await assert.rejects(setStudioLayer(2,[['KeyA',0x22aa44],['Fn',1]]),/não correspondem/);
     assert.equal(writes,beforeInvalid,'invalid painted keys must fail before USB writes');
     const setPic=driver.dev.setLightPic;
     driver.dev.setLightPic=async()=>true;
     await assert.rejects(setStudioLayer(2,[['KeyA',0x445566]]),/diferem/);
-    assert.deepEqual(api.readX98SlotLighting()[1],layer,'save locally only after readback matches');
+    assert.deepEqual(api.readX98SlotLighting()[1],dark,'save locally only after readback matches');
     driver.dev.setLightPic=setPic;
     device.deviceType.lightLayout.types.push({type:'LightWave'});
     const nativeEffect=api.applyX98LightEffect(device,"LightWave",{...draft,亮度_value:4,速度_value:4});

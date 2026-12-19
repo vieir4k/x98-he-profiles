@@ -21,7 +21,7 @@ Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **
 ## Como navegar
 
 - **Teclado** reúne Mapeamento, Acionamento, Teclas avançadas e Camada Fn. **Macros** fica na navegação principal.
-- **Iluminação RGB** reúne Efeitos, Estúdio RGB e Meus trabalhos. Use **Efeitos** para animar o teclado inteiro. No **Estúdio RGB**, experimente animações nas teclas pintadas e use **Gravar na camada** para enviar as cores fixas ao teclado.
+- **Iluminação RGB** reúne Efeitos, Estúdio RGB e Meus trabalhos. Use **Efeitos** para animar o teclado inteiro. No **Estúdio RGB**, pinte as teclas, ajuste a intensidade da cor e use **Gravar na camada** para enviar as cores fixas e a intensidade ao teclado.
 - O seletor da barra superior permite trocar rapidamente de perfil ou abrir **Gerenciar perfis**. Em **Perfis**, selecione uma posição para conferir a prévia. **Em uso** identifica o perfil ativo.
 - **Dispositivo** reúne a conexão USB, as versões, o Teste rápido, a Calibração e as opções de recuperação. **Configurações** reúne preferências do aplicativo. **Conta** abre pelo menu principal.
 

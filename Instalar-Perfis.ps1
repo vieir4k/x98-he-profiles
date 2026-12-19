@@ -149,7 +149,7 @@ $keyboardView = Replace-Once $keyboardView 'querySelector("path"),y??"none")' 'q
 $keyboardView = $keyboardView.Replace('#74EBD5', '#ffd634')
 $lightingSource = if (Test-Path -LiteralPath $originalLighting) { $originalLighting } else { $lightingPath }
 Assert-Hash $lightingSource $lightingHash
-$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,X98LightStudio,ProfileX98RgbBrush,ProfileX98LayerControls,ProfileX98PerKeyPreview,applyX98LightEffect,x98LightingText,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
+$lightingView = 'import{ProfileX98LightHeader,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,X98LightStudio,ProfileX98RgbBrush,ProfileX98LayerControls,ProfileX98PerKeyPreview,useX98StudioIntensity,applyX98LightEffect,x98LightingText,X98Picker}from"./index.b078bf5f.js";' + [IO.File]::ReadAllText($lightingSource)
 $lightingView = Replace-Once $lightingView 'children:l})]})}),e.jsx(s,{w:70}),e.jsxs(s,{type:"左右",w:"full",h:"full",style:{padding:"20px",overflow:"auto"},children:[e.jsxs(s,{type:"上下",w:"full",h:"full",style:{flex:2}' 'children:l})]})}),e.jsxs(s,{className:"x98-light-controls",type:"左右",w:"full",h:"full",children:[e.jsxs(s,{className:"x98-light-effects",type:"上下",w:"full",h:"full",style:{flex:2}'
 $lightingView = Replace-Once $lightingView 'borderRight:"1px solid rgba(0,0,0,0.4)",overflow:"auto"},children:[e.jsx(Z,{children:j.map((x,P)' 'overflow:"auto"},children:[e.jsx("div",{className:"x98-light-effect-list",children:j.map((x,P)'
 $lightingView = Replace-Once $lightingView 'j.map((x,P)=>e.jsx(ee,{disabled:a,text:o[x],isCurrent:D===x,onClick:' 'j.map(x=>e.jsx(ProfileX98EffectButton,{disabled:a,text:o[x],isCurrent:D===x,onClick:'
@@ -158,8 +158,8 @@ $lightingView = Replace-Once $lightingView 'children:e.jsx(k,{type:"小标题",t
 $lightingView = Replace-Once $lightingView 'e.jsx(k,{type:"小标题",text:o.灯光编辑})}),e.jsxs(s,{type:"上下",w:"full",h:"full",style:{gap:"10px",padding:"10px 20px",overflow:"auto"}' 'e.jsx("h2",{className:"x98-light-section-title",children:h.languageCode==="pt"?"Ajustes do efeito":o.灯光编辑})}),e.jsxs(s,{className:"x98-light-parameters",type:"上下",w:"full",h:"full",style:{gap:"10px",overflow:"auto"}'
 $lightingView = Replace-Once $lightingView 'const a=()=>{switch(h.current灯光设置页SubpageIndex){case w.灯光:return e.jsx(Q,{})' 'const[chosenTab,chooseTab]=i.useState(null),activeTab=chosenTab??h.current灯光设置页SubpageIndex;const a=()=>{switch(activeTab){case w.灯光:return e.jsx(Q,{})'
 $lightingView = Replace-Once $lightingView 'return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光},[]),e.jsx(e.Fragment,{children:e.jsx(xe,{tabs:n,currentTab:h.current灯光设置页SubpageIndex,onTabChange:d,children:a()})})' 'const isX98=Number(h.getCurrentDevice()?.deviceType?.id)===2964;return i.useEffect(()=>()=>{h.current灯光设置页SubpageIndex=w.灯光;t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},[]),e.jsxs("section",{className:"x98-light-page","data-x98-rgb":isX98||void 0,children:[e.jsx(ProfileX98LightHeader,{title:o.灯光}),e.jsx(isX98?ProfileX98LightingTabs:xe,{tabs:n.map(tab=>h.languageCode==="pt"?{...tab,title:tab.key===w.灯光?"Efeitos":tab.key===w.灯光编辑?"Editar RGB":tab.title}:isX98&&tab.key===w.灯光编辑?{...tab,title:"RGB Studio"}:tab),currentTab:activeTab,onTabChange:key=>{if(key===activeTab)return;d(key);chooseTab(key);t.state_lightCustomizationPage?.stopPreviewLightEffectAnimation?.()},children:a()})]})'
-$lightingView = Replace-Once $lightingView 'style:{padding:"0 20px",backgroundColor:"#FFFFFF",gap:"10px",borderRadius:"0 0 12px 12px",justifyContent:"space-around"},children:[e.jsxs(s,{type:"上下",h:"full",style:{gap:"10px"},children:[e.jsx(s,{type:"左右___主轴居中",h:400,style:{borderRadius:"12px"},children:f})' 'className:"x98-rgb-editor",children:[e.jsxs(s,{className:"x98-rgb-workbench",type:"上下",children:[e.jsxs("section",{className:"x98-rgb-canvas","aria-labelledby":"x98-rgb-canvas-title",children:[e.jsx(ProfileX98PerKeyPreview,{brush:e.jsx(Ce,{divRef:L}),children:e.jsx(s,{className:"x98-rgb-board",type:"左右___主轴居中",children:f})})]})'
-$lightingView = Replace-Once $lightingView 'e.jsx(Ce,{divRef:L})]}),e.jsxs(s,{type:"上下",h:"full",style:{alignItems:"center"},children:[e.jsx(oe,{hideShadow:!0,text:n.写入设备,isCurrent:!0,onClick:()=>{}}),e.jsx(s,{type:"上下",w:"full",h:608,style:{backgroundColor:"#F9F9F9",borderRadius:"12px",padding:"20px"},children:e.jsx(we,{})})]})' ']}),e.jsxs("section",{className:"x98-rgb-device","aria-labelledby":"x98-rgb-device-title",children:[e.jsx("h2",{id:"x98-rgb-device-title",children:h.languageCode==="pt"?"Camadas e trabalhos":x98LightingText(h.languageCode).memory}),e.jsx(we,{})]})'
+$lightingView = Replace-Once $lightingView 'style:{padding:"0 20px",backgroundColor:"#FFFFFF",gap:"10px",borderRadius:"0 0 12px 12px",justifyContent:"space-around"},children:[e.jsxs(s,{type:"上下",h:"full",style:{gap:"10px"},children:[e.jsx(s,{type:"左右___主轴居中",h:400,style:{borderRadius:"12px"},children:f})' 'className:"x98-rgb-editor",children:[e.jsxs(s,{className:"x98-rgb-workbench",type:"上下",children:[e.jsxs("section",{className:"x98-rgb-canvas","aria-labelledby":"x98-rgb-canvas-title",children:[e.jsx(ProfileX98PerKeyPreview,{intensity,brush:e.jsx(Ce,{divRef:L}),children:e.jsx(s,{className:"x98-rgb-board",type:"左右___主轴居中",children:f})})]})'
+$lightingView = Replace-Once $lightingView 'e.jsx(Ce,{divRef:L})]}),e.jsxs(s,{type:"上下",h:"full",style:{alignItems:"center"},children:[e.jsx(oe,{hideShadow:!0,text:n.写入设备,isCurrent:!0,onClick:()=>{}}),e.jsx(s,{type:"上下",w:"full",h:608,style:{backgroundColor:"#F9F9F9",borderRadius:"12px",padding:"20px"},children:e.jsx(we,{})})]})' ']}),e.jsxs("section",{className:"x98-rgb-device","aria-labelledby":"x98-rgb-device-title",children:[e.jsx("h2",{id:"x98-rgb-device-title",children:h.languageCode==="pt"?"Camadas e trabalhos":x98LightingText(h.languageCode).memory}),e.jsx(we,{intensity})]})'
 $lightingView = Replace-Once $lightingView 'e.jsx(s,{divRef:o.divRef,type:"上下",w:"full",h:"full",style:{gap:"10px"},children:e.jsxs(s,{type:"左右___主轴居中",w:"95%",style:{backgroundColor:"#F9F9F9",borderRadius:"12px",gap:"10px",padding:"1vh 2vw 1.5vh 2vw",flexWrap:"wrap"}' 'e.jsx(s,{divRef:o.divRef,className:"x98-rgb-palette",type:"上下",w:"full",children:e.jsxs(s,{className:"x98-rgb-colors",type:"左右___主轴居中"'
 $lightingView = Replace-Once $lightingView 'w:"full",h:"full",style:{gap:"25px",position:"relative"},children:[t.supportDynamicLightEffects' 'className:"x98-rgb-device-actions",w:"full",style:{position:"relative"},children:[t.supportDynamicLightEffects'
 $lightingView = Replace-Once $lightingView 'e.jsx(U,{style:{width:"100%",padding:"10px"},text:S.写入自定义层,' 'e.jsx(ProfileX98Action,{variant:"default",children:S.写入自定义层,'
@@ -177,7 +177,9 @@ $layerStart = $lightingView.IndexOf('e.jsxs(s,{type:"左右",w:"full",style:{gap
 $layerEnd = $lightingView.IndexOf(',t.isUseIotSDK&&e.jsx(s,{type:"左右",w:"full",children:e.jsx(ProfileX98Action,{children:S.保存静态灯效',$layerStart)
 if($layerStart -lt 0 -or $layerEnd -le $layerStart){throw 'Controles de camada desconhecidos.'}
 $oldLayers = $lightingView.Substring($layerStart,$layerEnd-$layerStart)
-$lightingView = Replace-Once $lightingView $oldLayers ('Number(I.deviceType?.id)===2964?e.jsx(ProfileX98LayerControls,{editor:c,device:I,labels:S,busy:v,blocked:o,onStart:()=>{t.eventStarted=!0}}):e.jsxs(e.Fragment,{children:['+$oldLayers+']})')
+$lightingView = Replace-Once $lightingView 'a=d.state_lightCustomizationPage;i.useState(void 0)' 'a=d.state_lightCustomizationPage,intensity=useX98StudioIntensity(h.getCurrentDevice());i.useState(void 0)'
+$lightingView = Replace-Once $lightingView 'we=()=>{const o=' 'we=({intensity})=>{const o='
+$lightingView = Replace-Once $lightingView $oldLayers ('Number(I.deviceType?.id)===2964?e.jsx(ProfileX98LayerControls,{editor:c,device:I,intensity,labels:S,busy:v,blocked:o,onStart:()=>{t.eventStarted=!0}}):e.jsxs(e.Fragment,{children:['+$oldLayers+']})')
 $lightingView = Replace-Once $lightingView 'children:S.保存静态灯效,disabled:v,onClick:()=>{E(!0),P("staticLightEffect")}' 'className:"x98-rgb-save-work",children:Number(I.deviceType?.id)===2964&&h.languageCode==="pt"?"Salvar em Meus trabalhos":S.保存静态灯效,disabled:v,onClick:()=>{E(!0),P("staticLightEffect")}'
 $lightingView = Replace-Once $lightingView 'b&&e.jsx(de,{type:x,visible:b,onClose:()=>E(!1)' 'b&&e.jsx(Number(h.getCurrentDevice()?.deviceType?.id)===2964?ProfileX98SaveEffect:de,{type:x,visible:b,labels:S,onClose:()=>E(!1)'
 # The translation dictionary can arrive after the selected language changes.
@@ -4081,7 +4083,9 @@ function X98EffectPreview({effect,data}){
     return d.jsxs("section",{className:"x98-stage-keyboard","aria-label":pt?"Prévia do efeito":"Effect preview",children:[
         status!=="ready"&&d.jsx("p",{className:"x98-effect-preview-note",role:"status",children:status==="loading"?
             (pt?"Preparando prévia…":"Preparing preview…"):(pt?"Prévia indisponível.":"Preview unavailable.")}),
-        d.jsx("div",{className:"x98-inline-effect",ref:panel,hidden:status!=="ready","data-board":""})
+        d.jsx("div",{className:"x98-inline-effect",ref:panel,hidden:status!=="ready","data-board":""}),
+        status==="ready"&&d.jsx("p",{className:"x98-preview-key-hint",
+            children:pt?"Pressione uma tecla ou clique nela para testar.":"Press a key or click it to test."})
     ]});
 }
 function ProfileX98LightParameters({data,labels,disabled,onEdit}){
@@ -5026,10 +5030,13 @@ async function rememberX98SlotLighting(driver,index){
             xe.error("RGB do slot "+(index+1)+": "+error.message,v.toastOptions);
     }
 }
-async function writeX98StudioLayer(driver,index,{option,colors}){
+async function writeX98StudioLayer(driver,index,{option,colors,bright}){
     const type="LightUserPicture",draft=driver.dj.light.data[type];
     if(!draft||!driver.dj.deviceType.lightLayout.types.some(mode=>mode.type===type)){
         throw new Error("O teclado não oferece uma camada de cores personalizadas.");
+    }
+    if(bright!==undefined&&(!Number.isInteger(bright)||bright<0||bright>(draft.亮度_max??4))){
+        throw new Error("A intensidade está fora dos níveis aceitos pelo teclado.");
     }
     const before=await readX98LightPicture(driver.dev,option);
     const matched=new Set();
@@ -5043,7 +5050,7 @@ async function writeX98StudioLayer(driver,index,{option,colors}){
         throw new Error("Há teclas pintadas que não correspondem à camada do teclado.");
     }
     return writeX98Lighting(driver,index,{type,option,picture,
-        bright:Math.max(1,draft.亮度_value||draft.亮度_max||4),speed:draft.速度_value??0,
+        bright:bright??Math.max(1,draft.亮度_value||draft.亮度_max||4),speed:draft.速度_value??0,
         rgb:draft.color_value??0,dazzle:false});
 }
 async function processX98Lighting(driver){
@@ -5279,13 +5286,12 @@ function x98BindPaintFaces(root,keys){
         faces.set(key.code,face);
     }
     root.append(ink);
-    x98PaintBoards.set(root,{faces,painted:0});
+    x98PaintBoards.set(root,faces);
     const editor=v.state_lightCustomizationPage;
     editor.keyboardSvg=root;
     x98PaintEditors.set(editor,root);
     if(editor.totalFrames[editor.currentIndex])void editor.syncCurrentFrameToKeyboardColors();
     else x98SyncPaintFaces(root);
-    root.dispatchEvent(new Event("x98-paint-board-ready",{bubbles:true}));
 }
 function x98SetPaintInk(face,color){
     const fill="#"+(color&0xffffff).toString(16).padStart(6,"0");
@@ -5295,24 +5301,14 @@ function x98SetPaintInk(face,color){
     face.toggleAttribute("data-painted",Boolean(color));
 }
 function x98SyncPaintFaces(root,code){
-    const board=x98PaintBoards.get(root);
-    if(!board)return false;
-    const refresh=(key,face)=>{
-        const previous=face.hasAttribute("data-painted");
-        const color=v.keyboardState.keys[key]?.keyColor??0;
-        x98SetPaintInk(face,color);
-        board.painted+=Number(Boolean(color))-Number(previous);
-    };
+    const faces=x98PaintBoards.get(root);
+    if(!faces)return false;
+    const refresh=(key,face)=>x98SetPaintInk(face,v.keyboardState.keys[key]?.keyColor??0);
     if(code){
-        const face=board.faces.get(code);
+        const face=faces.get(code);
         if(face)refresh(code,face);
     }else{
-        for(const [key,face] of board.faces)refresh(key,face);
-    }
-    const present=root.hasAttribute("data-x98-painted");
-    if(present!==Boolean(board.painted)){
-        root.toggleAttribute("data-x98-painted",Boolean(board.painted));
-        root.dispatchEvent(new Event("x98-paint-content",{bubbles:true}));
+        for(const [key,face] of faces)refresh(key,face);
     }
     return true;
 }
@@ -5335,9 +5331,16 @@ function x98PaintFrameInk(root,frame){
 }
 export{x98BindPaintFaces,x98SyncPaintFaces};
 const x98GameCombinationStorage="x98-rgb-game-combinations-v1";
-const x98RgbPreviewSpeeds=["5.2s","3.4s","1.8s"];
+function useX98StudioIntensity(device){
+    const [override,setOverride]=h.useState(null);
+    const settings=device?.light?.data?.LightUserPicture;
+    const max=settings?.亮度_max??0,slot=x98ConfirmedSlots.get(device);
+    const current=Number.isInteger(settings?.亮度_value)?settings.亮度_value:max;
+    const desired=override&&override.device===device&&override.slot===slot?override.value:current;
+    return {max,value:Math.min(max,Math.max(0,desired)),set:value=>setOverride({device,slot,value})};
+}
 const X98StudioZoneEditor=h.memo(X98ZoneEditor);
-function ProfileX98PerKeyPreview({children,brush}){
+function ProfileX98PerKeyPreview({children,brush,intensity}){
     if(!isX98ProfileDevice())return d.jsxs(d.Fragment,{children:[
         d.jsxs("header",{children:[
             d.jsx("h2",{id:"x98-rgb-canvas-title",children:v.languageCode==="pt"?"Pintura por tecla":"Per-key lighting"}),
@@ -5345,135 +5348,46 @@ function ProfileX98PerKeyPreview({children,brush}){
         ]}),
         brush,children
     ]});
-    return d.jsx(X98RgbStudio,{brush,children});
+    return d.jsx(X98RgbStudio,{brush,children,intensity});
 }
-function X98RgbStudio({children,brush}){
-    const panel=h.useRef(null),hits=h.useRef(new Map()),hint=h.useId();
-    const [effect,setEffect]=h.useState("off"),[period,setPeriod]=h.useState("3.4s");
-    const [engine,setEngine]=h.useState(null);
+function X98RgbStudio({children,brush,intensity}){
+    const panel=h.useRef(null),id=h.useId();
     const pt=v.languageCode==="pt";
     const {editor,games,presets,ready,busy,paint,status,announceClear}=useX98LightPaint();
-    const [game,setGame]=h.useState(""),[hasPaint,setHasPaint]=h.useState(false);
-    const [combinations,setCombinations]=h.useState(()=>{
+    const [game,setGame]=h.useState("");
+    const [gameColors,setGameColors]=h.useState(()=>{
         try{
-            const source=JSON.parse(localStorage.getItem(x98GameCombinationStorage))??{};
+            const saved=JSON.parse(localStorage.getItem(x98GameCombinationStorage));
             return Object.fromEntries(games.flatMap(({value})=>{
-                const entry=source[value];
-                return typeof entry?.effect==="string"&&x98RgbPreviewSpeeds.includes(entry.period)&&
-                    Number.isInteger(entry.color)&&entry.color>=0&&entry.color<=0xffffff?[[value,entry]]:[];
+                const color=saved?.[value]?.color;
+                return Number.isInteger(color)&&color>=0&&color<=0xffffff?[[value,{color}]]:[];
             }));
         }catch{return {}}
     });
-    const labels=Fe();
-    const effects=h.useMemo(()=>engine?.x98PerKeyEffects(pt).map(item=>({
-        ...item,label:labels[item.type]||item.label
-    }))??[],[engine,pt,labels]);
-    const selected=effects.find(item=>item.pattern===effect);
-    const reactive=selected?.group==="reactive";
-    const animated=selected?.group==="motion";
     h.useEffect(()=>{
-        let active=true;
-        import("./perfis-x98he.mjs").then(module=>{if(active)setEngine(module)}).catch(()=>{});
-        return()=>{active=false};
-    },[]);
-    h.useLayoutEffect(()=>{
         const host=panel.current;
-        const update=()=>setHasPaint(Boolean(host.querySelector("[data-x98-painted]")));
-        const clear=()=>{setGame("");setHasPaint(false);announceClear()};
-        update();
-        host.addEventListener("x98-paint-content",update);
-        host.addEventListener("x98-paint-board-ready",update);
+        const clear=()=>{setGame("");announceClear()};
         host.addEventListener("x98-paint-cleared",clear);
-        return()=>{
-            host.removeEventListener("x98-paint-content",update);
-            host.removeEventListener("x98-paint-board-ready",update);
-            host.removeEventListener("x98-paint-cleared",clear);
-        };
+        return()=>host.removeEventListener("x98-paint-cleared",clear);
     },[announceClear]);
     h.useEffect(()=>{
-        const host=panel.current;
-        if(!animated)return;
-        const phases=engine.x98PerKeyEffectPhases(effect);
-        let frame=0;
-        const update=()=>{
-            cancelAnimationFrame(frame);
-            frame=requestAnimationFrame(()=>{
-                for(const face of host.querySelectorAll(".x98-paint-face")){
-                    face.style.setProperty("--x98-paint-phase",phases.get(face.dataset.paintKey)??"0");
-                }
-            });
-        };
-        update();
-        host.addEventListener("x98-paint-board-ready",update);
-        return()=>{
-            cancelAnimationFrame(frame);
-            host.removeEventListener("x98-paint-board-ready",update);
-        };
-    },[engine,effect,animated]);
-    h.useEffect(()=>{
-        const animations=hits.current;
-        return()=>{
-            for(const animation of animations.values())animation.cancel();
-            animations.clear();
-        };
-    },[effect,hasPaint]);
-    useX98PreviewVisibility(panel,hasPaint&&Boolean(selected));
-    function remember(value,pattern,duration,color){
-        if(!value)return;
-        setCombinations(previous=>({...previous,[value]:{effect:pattern,period:duration,color}}));
-    }
-    h.useEffect(()=>{
-        try{localStorage.setItem(x98GameCombinationStorage,JSON.stringify(combinations))}catch{}
-    },[combinations]);
+        try{localStorage.setItem(x98GameCombinationStorage,JSON.stringify(gameColors))}catch{}
+    },[gameColors]);
     async function chooseGame(value,useBrush=false){
         if(!value){setGame("");return}
         const preset=games.find(item=>item.value===value);
         if(!preset||busy)return;
-        const saved=combinations[value];
-        const color=useBrush?editor.penColor:saved?.color??editor.penColor;
+        const color=useBrush?editor.penColor:gameColors[value]?.color??editor.penColor;
         const fill=new Map(preset.keys.map(code=>[code,color]));
-        const applied=await paint(preset.name,preset.keys,true,fill);
-        if(!applied)return;
+        if(!await paint(preset.name,preset.keys,true,fill))return;
         editor.penColor=color;
         editor.penColorPickerOn=false;
         editor.isRandomColor=false;
         setGame(value);
-        if(saved&&!useBrush){
-            setEffect(effects.some(item=>item.pattern===saved.effect)?saved.effect:"off");
-            setPeriod(saved.period);
-        }else remember(value,effect,period,color);
+        if(gameColors[value]?.color!==color)setGameColors(previous=>({...previous,[value]:{color}}));
     }
-    function changePreview(pattern,duration){
-        setEffect(pattern);
-        setPeriod(duration);
-        remember(game,pattern,duration,combinations[game]?.color??editor.penColor);
-    }
-    function playHit(key,board){
-        if(!reactive||panel.current.dataset.suspended!=="false")return;
-        const face=x98PaintBoards.get(board)?.faces.get(key);
-        if(!face?.hasAttribute("data-painted"))return;
-        const off=effect==="press-off";
-        const peak=off?0:1,rest=off?1:.28;
-        hits.current.get(face)?.cancel();
-        const animation=face.animate([{opacity:peak},{opacity:peak,offset:.22},{opacity:rest}],
-            {duration:Number.parseFloat(period)*220,easing:"ease-out"});
-        hits.current.set(face,animation);
-        animation.onfinish=()=>{if(hits.current.get(face)===animation)hits.current.delete(face)};
-    }
-    const groups=[["motion",pt?"Movimento":"Motion"],["reactive",pt?"Reativos":"Reactive"]];
-    return d.jsxs("div",{ref:panel,className:"x98-rgb-local-preview","data-paint-preview":effect,
-        "data-paint-kind":selected?.group,"data-has-paint":hasPaint,
-        onMouseDown:reactive?event=>{
-            if(event.button!==0)return;
-            const target=event.target.closest("[data-x98-key-target]");
-            if(target)playHit(target.dataset.x98KeyTarget,target.closest("svg[data-x98-lighting-board]"));
-        }:undefined,
-        onKeyDown:reactive?event=>{
-            if(event.repeat||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
-            const board=event.target.closest("svg[data-x98-lighting-board]");
-            if(board)playHit(event.code,board);
-        }:undefined,
-        style:{"--x98-paint-period":period},children:[
+    return d.jsxs("div",{ref:panel,className:"x98-rgb-local-preview",
+        style:{"--x98-studio-intensity":intensity.max?intensity.value/intensity.max:1},children:[
             d.jsxs("section",{className:"x98-rgb-editor-stage",children:[
                 d.jsxs("header",{children:[
                     d.jsxs("div",{className:"x98-rgb-stage-heading",children:[
@@ -5485,41 +5399,29 @@ function X98RgbStudio({children,brush}){
                 children,
                 d.jsx("div",{className:"x98-rgb-edit-tools",children:brush})
             ]}),
-            d.jsxs("aside",{className:"x98-rgb-preview-controls","aria-labelledby":hint+"-title",children:[
-                d.jsx("h2",{id:hint+"-title",children:pt?"Composição":"Composition"}),
+            d.jsxs("aside",{className:"x98-rgb-preview-controls","aria-labelledby":id+"-title",children:[
+                d.jsx("h2",{id:id+"-title",children:pt?"Composição":"Composition"}),
                 d.jsxs("label",{children:[
                     pt?"Perfil de jogo":"Game preset",
-                    d.jsxs("select",{value:game,disabled:!ready||busy||!engine,onChange:event=>void chooseGame(event.currentTarget.value),children:[
+                    d.jsxs("select",{value:game,disabled:!ready||busy,onChange:event=>void chooseGame(event.currentTarget.value),children:[
                         d.jsx("option",{value:"",children:pt?"Manual":"Manual"}),
                         ...games.map(({value,name})=>d.jsx("option",{value,children:name},value))
                     ]})
                 ]}),
-                game&&editor.penColor!==combinations[game]?.color&&d.jsx(ProfileX98Action,{
+                game&&editor.penColor!==gameColors[game]?.color&&d.jsx(ProfileX98Action,{
                     disabled:!ready||busy,onClick:()=>void chooseGame(game,true),
                     children:pt?"Repintar perfil com o pincel":"Repaint preset with brush"
                 }),
-                d.jsxs("label",{children:[
-                    pt?"Efeito da prévia":"Preview effect",
-                    d.jsx("select",{value:effect,"aria-describedby":hint,onChange:event=>changePreview(event.currentTarget.value,period),
-                        children:[
-                            d.jsx("option",{value:"off",children:pt?"Estático":"Static"}),
-                            ...groups.map(([group,label])=>d.jsx("optgroup",{label,children:effects.filter(item=>item.group===group)
-                                .map(({pattern,label})=>d.jsx("option",{value:pattern,children:label},pattern))},group))
-                        ]})
+                d.jsxs("div",{className:"x98-light-range x98-rgb-intensity",children:[
+                    d.jsxs("div",{className:"x98-light-field-title",children:[
+                        d.jsx("label",{htmlFor:id,children:pt?"Intensidade da cor":"Color intensity"}),
+                        d.jsx("span",{"aria-hidden":true,children:intensity.value+" / "+intensity.max})
+                    ]}),
+                    d.jsx("input",{type:"range",id,min:0,max:intensity.max,step:1,value:intensity.value,
+                        disabled:!ready||busy||!intensity.max,"aria-describedby":id+"-hint",
+                        onChange:event=>intensity.set(Number(event.currentTarget.value))})
                 ]}),
-                d.jsxs("label",{children:[
-                    pt?"Velocidade":"Speed",
-                    d.jsx("select",{value:period,disabled:effect==="off",onChange:event=>changePreview(effect,event.currentTarget.value),
-                        children:x98RgbPreviewSpeeds.map((value,index)=>d.jsx("option",{value,
-                            children:(pt?["Lenta","Média","Rápida"]:["Slow","Medium","Fast"])[index]},value))})
-                ]}),
-                d.jsx("p",{id:hint,children:pt?
-                    (!hasPaint?"Pinte uma tecla ou selecione um perfil de jogo para ver o efeito. ":
-                        reactive?"Clique numa tecla pintada ou use o teclado com a prévia em foco. ":"")+
-                        "Gravar na camada envia as cores fixas. Use a aba Efeitos para animar o teclado inteiro.":
-                    (!hasPaint?"Paint a key or choose a game preset to see the effect. ":
-                        reactive?"Click a painted key or focus the preview and press a key. ":"")+
-                        "Save to a layer sends static colors. Use the Effects tab to animate the entire keyboard."}),
+                d.jsx("p",{id:id+"-hint",children:pt?"A intensidade é aplicada ao gravar a camada.":"Intensity is applied when you save the layer."}),
                 d.jsx("p",{className:"x98-rgb-paint-status",role:"status",children:status})
             ]})
         ]});
@@ -5578,7 +5480,7 @@ function ProfileX98RgbBrush({editor,labels}){
         ]})
     ]});
 }
-function ProfileX98LayerControls({editor,device,labels,busy,blocked,onStart}){
+function ProfileX98LayerControls({editor,device,intensity,labels,busy,blocked,onStart}){
     const pt=v.languageCode==="pt",id=h.useId(),max=editor.getMaxCustomizationLayer();
     const [selected,select]=h.useState(()=>editor.selectedCustomizationLayerToWrite||1);
     const [sending,setSending]=h.useState(false),[receipt,setReceipt]=h.useState("");
@@ -5599,7 +5501,7 @@ function ProfileX98LayerControls({editor,device,labels,busy,blocked,onStart}){
             sendingRef.current=true;
             setSending(true);
             try{
-                await requestX98Lighting(device,index,undefined,{option:layer-1,colors});
+                await requestX98Lighting(device,index,undefined,{option:layer-1,colors,bright:intensity.max?intensity.value:undefined});
                 editor.selectedCustomizationLayerToWrite=layer;
                 setReceipt(pt?"Cores gravadas na camada "+layer+".":"Colors saved to layer "+layer+".");
             }catch(error){
@@ -5612,6 +5514,7 @@ function ProfileX98LayerControls({editor,device,labels,busy,blocked,onStart}){
         }
         if(write){
             editor.selectedCustomizationLayerToWrite=layer;
+            if(intensity.max)device.light.data.LightUserPicture.亮度_value=intensity.value;
             editor.writeSelectedCustomizationLayer();
         }else{
             editor.selectedCustomizationLayerToRead=layer;
@@ -6927,7 +6830,7 @@ if(v.languageCode==="pt")document.documentElement.lang="pt-BR";
 window.addEventListener("languageChanged",event=>{
     document.documentElement.lang=event.detail==="pt"?"pt-BR":String(event.detail||"en");
 });
-export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,downloadX98CommunityFile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,X98CommunityShell,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,readX98ConfiguredRate,readX98UsbIntervals,formatX98UsbIntervals,formatX98RateDiagnostics,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,X98LightStudio,ProfileX98RgbBrush,ProfileX98LayerControls,ProfileX98PerKeyPreview,applyX98LightEffect,x98LightingText,X98Picker};
+export{createX98ProfileFeed,readX98CompatiblePage,displayX98CommunityPage,listX98CommunityProfiles,readX98CommunityProfile,downloadX98CommunityFile,openX98LightingPage,readX98SlotLighting,mountX98Picker,X98MacroAction,X98Playback,X98MacroEmpty,X98MacroHint,X98Prefs,X98Account,X98Pager,X98CommunityPageState,X98CommunityShell,watchX98CommunityPage,isX98ProfileDevice,v as perfilState,Hl as perfilStore,Zn as perfilRecords,Ye as perfilPaths,decodeProfileX98Record,openX98KeyTest,publishX98Profile,openX98Community,readX98CommunityView,clearX98CommunityView,openX98ProfileDownloads,x98PublicationColumns,X98CommunityDownloadButton,readX98ConfiguredRate,readX98UsbIntervals,formatX98UsbIntervals,formatX98RateDiagnostics,requestX98Lighting,requestX98Snapshot,requestX98Restore,selectX98Slot,x98KeyLabel,bindX98Backdrop,ProfileX98FnControls,ProfileX98LightHeader,ProfileX98LightingTabs,ProfileX98EffectButton,ProfileX98Action,ProfileX98SaveEffect,ProfileX98LightParameters,X98LightStudio,ProfileX98RgbBrush,ProfileX98LayerControls,ProfileX98PerKeyPreview,useX98StudioIntensity,applyX98LightEffect,x98LightingText,X98Picker};
 export{x98RateSummary};
 export{x98MountStarBlack,x98NavigateKeys,x98EngraveKey,x98KeycapOverlay,x98BindKeyFeedback,x98SpectrumHue,X98SectionHeader,X98FnWorkspace,
 '@
@@ -7533,7 +7436,28 @@ $published111['assets/perfis-x98he.css'] = 'EDBBB08053AF293E46F45CC57B6437C2A880
 $published111['js/d55224a4.js'] = '61B731820A7974F25B83DBEF69A136E0FFE442013ABD04568BE86C4C38FFB265'
 $published111['js/e46f8f92.js'] = '851B7EEF404DD01C79BFFEC7EB45295A767A1DA9F2C0D3D53C22B37E9E4773A3'
 $published111['js/index.b078bf5f.js'] = 'C656E1F6B2A354BBF53A5DCC2A2F463624AF91B469DBA89DD8FA086533839EA7'
-$publishedCandidates = @($published100,$published110,$published111)
+$published130 = @{
+    'assets/perfis-x98he.css' = '992567014A4F3D37410392736F93ACFD64E30CD52A90E8A9CFA06E98630B363E'
+    'index.html' = '471783936C6C5A28E351368EE30CB9105BC7B7D8D16518D512F89CFC6DFC3A39'
+    'js/3ce44458.js' = '7D53EF1E19ADD9A548F546A42D9CE5A79C43F0901CD2858EB27A53E814512DE9'
+    'js/4bd6fab6.js' = 'B83D7E4129D4BF2FB00D0E091E79CFC7AF3C76936A0BF654258901D53C830581'
+    'js/5d887ed4.js' = 'A21BA82DE53AB40B97EFB0A8A7489542A2D53C87B8343B4F55BD02E700D44AA9'
+    'js/671fea15.js' = 'E5CEF615998DD208FAEC0DD17AFABA6A0B1A275C1D60EECA62500BB4E2BB954A'
+    'js/67e4ec02.js' = 'AB503557CFD90ADBB8D2438CA8528B42122EB3C1BECC446983F1B1A20A39A28D'
+    'js/68996278.js' = '36B2D2E30FFFF3514F60C6DDF0A324B8DE820CAD68AB364734DEC682B5D5BE6D'
+    'js/9a7b8830.js' = '0283982297909101BE66FCE67494D5987FF061A3EB0B408D3E21CBE77A0772D0'
+    'js/d55224a4.js' = '2F9CC5062D199DBFC13B4FB8F1850F40AF4FA8B9B5D4E61E5F61C3D22C8BC0C0'
+    'js/dbafaf46.js' = '8779C6884D70D8C53D10F2BC3FC41ED8246C8EA7965D43917E28EA1FA5FE46CF'
+    'js/e46f8f92.js' = 'E14D23C1ACC2A887B380BA02B74C6E628CD22918543758844EFF53916A1DB2FF'
+    'js/index.b078bf5f.js' = '38EDDBDE5BFC0D439BCB8829FFDD90D948BB526409FA8B40BA9946DBA4462256'
+    'js/perfis-x98he.mjs' = 'FC078B1D3CA7A235784F9CB7AED793D30C2BACCA25CBA7E46A556663E2985995'
+}
+$studioIntensityCandidate = $published130.Clone()
+$studioIntensityCandidate['assets/perfis-x98he.css'] = '49804FC00BA823FADAA07F16566C564E54229E54A795D211397C02D242897755'
+$studioIntensityCandidate['js/9a7b8830.js'] = '0BE44DE49B61F79DF28A2C9D6103A87C358293C0774F8B1197A1B1A49C809E29'
+$studioIntensityCandidate['js/index.b078bf5f.js'] = 'A2DF857D4A74735FEB8ADCAC1EE3901DF619DE761E2D24A5979EC2941ABE89AC'
+$studioIntensityCandidate['js/perfis-x98he.mjs'] = 'C47633DC07A3E5E16E35D028AEA35562E56E5B3B86167050642C222781865AEB'
+$publishedCandidates = @($published100,$published110,$published111,$published130,$studioIntensityCandidate)
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
     foreach ($relative in $targets.Keys) {

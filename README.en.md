@@ -21,7 +21,7 @@ To remove the patch, quit the driver, open the same `.exe`, and choose **Restaur
 ## Workspace
 
 - **Keyboard** groups mapping, actuation, advanced keys and the Fn layer. **Macros** is available from the main navigation.
-- **RGB Lighting** has Effects, RGB Studio and saved work. Use **Effects** to animate the entire keyboard. In **RGB Studio**, preview animations on painted keys and write a layer to send their static colors to the keyboard.
+- **RGB Lighting** has Effects, RGB Studio and saved work. Use **Effects** to animate the entire keyboard. In **RGB Studio**, paint keys, adjust color intensity and write a layer to send its static colors and intensity to the keyboard.
 - Use the top bar for quick switching or open **Gerenciar perfis**. In **Perfis**, select a position to preview it. **Em uso** marks the active slot.
 - **Device** groups USB settings, version information, Quick Test, Calibration and recovery options. **Settings** holds app preferences. Open **Account** from the main navigation.
 

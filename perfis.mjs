@@ -732,18 +732,6 @@ export function x98LightingGroup(type) {
     return effectPreview(type)?.[2] ?? "motion";
 }
 
-export function x98PerKeyEffects(portuguese) {
-    return Object.entries(effectPreviews).flatMap(([type,[name,pattern,group,english]])=>{
-        if(group!=="motion"&&group!=="reactive"&&pattern!=="breath")return [];
-        return [{type,pattern,group:group==="reactive"?"reactive":"motion",label:portuguese?name:english}];
-    });
-}
-
-export function x98PerKeyEffectPhases(pattern) {
-    return new Map(previewGeometry.flatMap((keys,row)=>keys.map(([code,x,y],column)=>
-        [code,effectPhase(pattern,x,y,row,column,0).toFixed(3)])));
-}
-
 function effectPhase(pattern, x, y, row, column, variation) {
     const across = x / 932, down = y / 289;
     const radius = Math.min(1, Math.hypot(across - .5, down - .5) * 1.42);

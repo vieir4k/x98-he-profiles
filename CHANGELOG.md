@@ -1,5 +1,12 @@
 # Histórico de mudanças / Changelog
 
+## v1.3.1
+
+- As prévias e o Teste rápido deixam de exibir um contorno externo ao pressionar teclas. A navegação por teclado continua com indicação de foco.
+- Estúdio RGB com intensidade da cor e prévia atualizada ao ajustar o controle. A gravação envia a intensidade junto com as cores fixas da camada. Os controles de efeito e velocidade ficam na aba Efeitos.
+- Os botões de memória do Estúdio RGB passam a quebrar linha em janelas estreitas e seguem a altura dos outros controles do editor.
+- A janela se redimensiona sem barras de rolagem externas. A rolagem fica na área de conteúdo.
+
 ## v1.3.0
 
 - Interface revisada com tela de dispositivos, painel inicial, navegação consistente e visual Star Black compartilhado entre as telas do teclado.

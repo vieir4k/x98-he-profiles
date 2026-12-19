@@ -709,6 +709,9 @@ stop:is([stop-color="#74ebd5" i], [stop-color="#58baa8" i], [stop-color="#9face6
   --color-background-disabled:#393a3f;
   --color-highlight:var(--x98-yellow);
 }
+#app > div:has(> .x98-sidebar) {
+  inline-size:100% !important; block-size:100dvh !important; transition:none !important; overflow:clip;
+}
 #app .x98-stage { min-height:0; min-width:0; overflow:auto; }
 #app .x98-shell > :first-child {
   position:relative; z-index:5; background:var(--well);
@@ -2061,7 +2064,6 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 #app .x98-key-bench .x98-test-pad {
   display:block; background:var(--bench-field); border:1px solid var(--bench-edge); padding:10px;
 }
-#app .x98-key-bench .x98-test-pad[data-capturing=true] { border-color:var(--bench-focus); outline:1px solid var(--bench-focus); }
 #app .x98-key-test-status { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:10px; }
 #app .x98-key-test-status span { color:var(--bench-muted); font-size:13px; }
 #app .x98-key-test-history { border-top:1px solid var(--bench-edge); margin:12px 0 0; padding-top:9px; min-height:52px; }
@@ -2349,7 +2351,6 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 }
 #app [data-rgb-reactive] .x98-preview-ink { opacity:0; }
 #app [data-rgb-reactive="press-off"] .x98-preview-ink { opacity:var(--x98-reactive-brightness,.69); }
-#app [data-rgb-reactive]:focus-visible { outline:2px solid var(--x98-yellow); outline-offset:4px; }
 #app [data-animation="radial"],#app [data-animation="orbit"] { --x98-effect-motion:x98RingPulse; }
 #app [data-animation="press"],#app [data-animation="line"],#app [data-animation="laser"],#app [data-animation="meteor"] { --x98-effect-motion:x98NarrowPulse; }
 #app [data-animation="press-off"] { --x98-effect-motion:x98DarkPulse; }
@@ -2432,7 +2433,8 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
   outline:none; box-shadow:none;
 }
 #app .x98-live-test .x98-test-pad:focus-visible + .x98-test-info #x98-key-test-help {
-  outline:1px solid var(--bench-muted); outline-offset:3px; border-radius:2px;
+  color:var(--x98-copy); outline:2px solid var(--x98-border-focus); outline-offset:3px;
+  border-radius:var(--x98-control);
 }
 #app .x98-live-test .x98-activity-board .x98-preview-cap { stroke:transparent; }
 #app .x98-live-test .x98-activity-board:not(:has(.x98-star-black)) [data-actuated] .x98-preview-cap { stroke:#ffdb64; }
@@ -2863,10 +2865,6 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 }
 #app .x98-live-test .x98-activity-board [data-actuated] > .x98-keycap-legend {
   fill:#ffdc89; stroke:#18120a; stroke-width:.8px;
-}
-#app .x98-preview-board:focus { outline:none; }
-#app .x98-stage-keyboard:has(.x98-preview-board:focus-visible) {
-  outline:2px solid var(--bench-focus); outline-offset:2px; border-radius:var(--x98-control);
 }
 
 /* One heading and control scale across the X98 pages. */
@@ -4129,6 +4127,16 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
 #app .x98-shell :is(button,input,select,textarea,summary,a[href],[role=button]):focus-visible {
   outline:2px solid var(--x98-border-focus);
 }
+#app .x98-shell :is(svg.x98-board,svg[data-x98-lighting-board],[data-rgb-reactive],.x98-test-pad:has(.x98-live-board)):focus {
+  outline:none; box-shadow:none;
+}
+#app .x98-inline-effect:has(.x98-preview-board:focus-visible) + .x98-preview-key-hint,
+#app .x98-board-wrap:has(.x98-preview-board:focus-visible) .x98-board-label [data-effect] {
+  outline:2px solid var(--x98-border-focus); outline-offset:3px; border-radius:var(--x98-control);
+}
+#app .x98-preview-key-hint {
+  justify-self:center; margin:0; color:var(--x98-secondary); font:var(--x98-font-body-small);
+}
 #app .x98-shell :is(.x98-lab-dialog,.x98-sign-dialog,.slot-confirm) {
   border-color:var(--x98-border-control); border-radius:var(--x98-pane); max-block-size:calc(100dvh - 32px);
   overscroll-behavior:contain;
@@ -4295,27 +4303,9 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
   fill-opacity:0; stroke:var(--x98-led-color); stroke-width:2.4px; filter:none;
 }
 #app [data-rgb-rim][data-animation] .x98-star-black .x98-led-ink { stroke:currentColor; }
-@keyframes x98PaintLight { 0%,100% { opacity:.40; } 45% { opacity:1; } }
-@keyframes x98PaintPulse { 0%,100% { opacity:.25; } 28% { opacity:1; } 58% { opacity:.32; } }
-@keyframes x98PaintSpark { 0%,100% { opacity:.25; } 18% { opacity:1; } 32% { opacity:.28; } 70% { opacity:.62; } }
-@keyframes x98PaintDrop { 0%,34%,100% { opacity:.25; } 38% { opacity:1; } 70% { opacity:.34; } }
-@keyframes x98PaintTrail { 0%,100% { opacity:.25; } 14% { opacity:1; } 32% { opacity:.55; } 65% { opacity:.33; } }
-@media (prefers-reduced-motion:no-preference) {
-  #app .x98-rgb-local-preview[data-paint-kind=motion][data-suspended=false]
-    .x98-paint-face[data-painted] {
-    animation:var(--x98-paint-motion,x98PaintLight) var(--x98-paint-period) ease-in-out infinite;
-    animation-delay:calc(var(--x98-paint-phase,0) * var(--x98-paint-period) * -1);
-  }
-  #app .x98-rgb-local-preview:is([data-paint-preview=snake],[data-paint-preview=line],[data-paint-preview=orbit]) {
-    --x98-paint-motion:x98PaintPulse;
-  }
-  #app .x98-rgb-local-preview[data-paint-preview=spark] { --x98-paint-motion:x98PaintDrop; }
-  #app .x98-rgb-local-preview[data-paint-preview=dazzle] { --x98-paint-motion:x98PaintSpark; }
-  #app .x98-rgb-local-preview:is([data-paint-preview=laser],[data-paint-preview=rain],[data-paint-preview=meteor]) {
-    --x98-paint-motion:x98PaintTrail;
-  }
-  #app .x98-rgb-local-preview[data-paint-preview=press][data-suspended=false] .x98-paint-face { opacity:.28; }
-}
+#app .x98-rgb-editor-stage .x98-studio-ink { opacity:var(--x98-studio-intensity,1); }
+#app .x98-rgb-intensity { min-width:0; }
+#app .x98-rgb-intensity input:focus-visible { outline:2px solid var(--bench-focus); outline-offset:3px; }
 @media (pointer:coarse) {
   #app .x98-rgb-editor { --x98-rgb-control-height:44px; }
   #app .x98-rgb-quick-colors .x98-swatch,#app .x98-rgb-preview-controls select { min-inline-size:44px; min-block-size:44px; }
@@ -4335,7 +4325,13 @@ body:has(.x98-pop, .slot-confirm[open], .x98-effect-dialog[open], .x98-warning[o
   padding:var(--x98-space-3) var(--x98-section-gap);
 }
 #app .x98-rgb-editor .x98-rgb-device-actions {
-  padding-block-start:var(--x98-space-1);
+  flex-wrap:wrap; padding-block-start:var(--x98-space-1);
+}
+#app .x98-rgb-editor .x98-rgb-device-actions > div {
+  flex-wrap:wrap;
+}
+#app .x98-rgb-editor .x98-rgb-device-actions button[data-slot=button] {
+  min-height:var(--x98-rgb-control-height); white-space:normal; text-align:center;
 }
 @media (max-width:520px) {
   #app .x98-preference-row:not(.x98-preference-toggle) { flex-wrap:wrap; }
