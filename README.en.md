@@ -4,13 +4,15 @@
 
 Windows interface for configuring the **Attack Shark X98 HE**. Manage its four onboard profiles, tune magnetic actuation and Rapid Trigger, remap keys, and paint per-key lighting. Setup patches **Attack Shark Driver v4 3.1.12** for model ID **2964**.
 
-## Download the Windows installer
+## Windows downloads
 
 [![Download Windows installer](https://img.shields.io/badge/Download_installer-Windows-ffd336?style=for-the-badge)](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe)
 
 [**Download X98-HE-Profiles-Setup.exe**](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe) · [Latest release and SHA-256](https://github.com/vieir4k/x98-he-profiles/releases/latest)
 
-1. Install the official **Attack Shark Driver v4 3.1.12** for Windows and check that it works with your **X98 HE (ID 2964)**. See the [Attack Shark downloads page](https://attackshark.com/pages/driver-download).
+[**Download Attack Shark Driver v4 3.1.12**](https://download.attackshark.pro/ATTACKSHARK/X98PRO/ATTACKSHARKX98PRO.zip) · Official ZIP listed by Attack Shark as X98 PRO.
+
+1. Extract the driver ZIP, run **ATTACK SHARK X98PRO SOFT.exe**, and confirm that it recognizes your **X98 HE (ID 2964)**.
 2. Quit the driver, including from the Windows notification area. On **Releases**, choose **Assets → X98-HE-Profiles-Setup.exe**.
 3. Run the `.exe`, choose **Instalar ou atualizar** (Install or update), and reopen the driver when setup finishes.
 

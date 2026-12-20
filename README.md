@@ -4,13 +4,15 @@
 
 Interface em português para configurar o **Attack Shark X98 HE** no Windows. Gerencie os quatro perfis do teclado, ajuste a atuação magnética e o Rapid Trigger, remapeie teclas e pinte a iluminação por tecla. O instalador aplica a modificação ao **Attack Shark Driver v4 3.1.12** para o modelo de ID interno **2964**.
 
-## Baixar o instalador para Windows
+## Downloads para Windows
 
 [![Baixar instalador para Windows](https://img.shields.io/badge/Baixar_instalador-Windows-ffd336?style=for-the-badge)](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe)
 
 [**Baixar X98-HE-Profiles-Setup.exe**](https://github.com/vieir4k/x98-he-profiles/releases/latest/download/X98-HE-Profiles-Setup.exe) · [Ver a última versão e o SHA-256](https://github.com/vieir4k/x98-he-profiles/releases/latest)
 
-1. Tenha o **Attack Shark Driver v4 3.1.12** oficial instalado no Windows e funcionando com o **X98 HE (ID 2964)**. Consulte a [página de downloads da Attack Shark](https://attackshark.com/pages/driver-download).
+[**Baixar Attack Shark Driver v4 3.1.12**](https://download.attackshark.pro/ATTACKSHARK/X98PRO/ATTACKSHARKX98PRO.zip) · ZIP oficial listado pela Attack Shark como X98 PRO.
+
+1. Extraia o ZIP do driver, execute **ATTACK SHARK X98PRO SOFT.exe** e confira se o **X98 HE (ID 2964)** é reconhecido.
 2. Feche o driver, inclusive na bandeja do Windows. Na página **Releases**, o arquivo fica em **Assets → X98-HE-Profiles-Setup.exe**.
 3. Abra o `.exe`, clique em **Instalar ou atualizar** e reabra o driver quando terminar.
 
