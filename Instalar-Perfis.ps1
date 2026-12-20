@@ -7567,13 +7567,17 @@ $keyboard133['js/9a7b8830.js'] = '32222D1A9E48B546F68F94BC8932586A9D17FC508D99B1
 $keyboard133['js/perfis-x98he.mjs'] = '35C655053B9B49ECA94487A27ACF39057C3EF05DEC88BBB9396FFDA34CB1D91B'
 $publishedCandidates += $keyboard133
 $published140 = $keyboard133.Clone()
-$published140['assets/perfis-x98he.css'] = 'E17F716D7B25A61324181F94BF772A0E57E37FECA043423927F013F739D32EC2'
-$published140['js/index.b078bf5f.js'] = '20B05AD049E10F025D3C6272E9F6131E7632500637FBCA4891397BEA40F6F931'
+$published140['assets/perfis-x98he.css'] = 'CEFABACBC5033088A54347A9D132BBEFEC9FED7192493B31122724E4700C08DC'
+$published140['js/index.b078bf5f.js'] = 'D6AA222837A89829A247B0DD036753A0712F7215294DDE89A8A3103E853A4932'
 $published140['js/perfis-x98he.mjs'] = 'D13E73ADD739E71A156B24CA19D582CAD13CB3792D29EF12A0801BA9A00FC8FE'
 $publishedCandidates += $published140
+# A checkout before packaging emitted a different 1.4.0 renderer.
+$source140 = $published140.Clone()
+$source140['assets/perfis-x98he.css'] = 'E17F716D7B25A61324181F94BF772A0E57E37FECA043423927F013F739D32EC2'
+$source140['js/index.b078bf5f.js'] = '20B05AD049E10F025D3C6272E9F6131E7632500637FBCA4891397BEA40F6F931'
+$publishedCandidates += $source140
 # Allow the tray preview that was installed before the 1.4.1 version bump.
 $trayPreview140 = $published140.Clone()
-$trayPreview140['assets/perfis-x98he.css'] = 'CEFABACBC5033088A54347A9D132BBEFEC9FED7192493B31122724E4700C08DC'
 $trayPreview140['js/index.b078bf5f.js'] = '864950F1B39E1182ABAF9B9FB7DC8694468BCB2FE15010CE2F29D61927F0F570'
 $publishedCandidates += $trayPreview140
 $sha = [Security.Cryptography.SHA256]::Create()
