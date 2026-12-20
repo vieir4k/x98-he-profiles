@@ -124,6 +124,12 @@ module.exports = async (win, root, log) => {
                     const range=document.createRange();
                     if(combination)range.selectNodeContents(combination);
                     const combinationLines=combination?new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size:null;
+                    const keyboard=main?.querySelector(".x98-keyboard-visual svg.x98-board");
+                    const keyboardTabs=main?.querySelector(".x98-keyboard-tabs");
+                    const bounds=element=>{
+                        const {x,y,width,height}=element.getBoundingClientRect();
+                        return [x,y,width,height].map(Math.round);
+                    };
                     return {title:main?.querySelector("h1")?.textContent||view.querySelector("h2")?.textContent||null,
                         width:innerWidth,height:innerHeight,openMs,buttons:controls.length, unnamed:bestEffortNames,
                         navMarks,combinationLines,boardCount:view.querySelectorAll(".x98-board").length,
@@ -132,6 +138,8 @@ module.exports = async (win, root, log) => {
                         bottomOverflow:Math.max(0,Math.round(geometry.bottom-innerHeight)),
                         controlOverflow:outOfViewport.map(el=>nameOf(el)).slice(0,12),
                         contentOverflow:overflowing.map(el=>[nameOf(el)?.slice(0,50)||el.className,el.scrollWidth-el.clientWidth]),
+                        keyboardBounds:keyboard&&bounds(keyboard),
+                        keyboardTabBounds:keyboardTabs&&[bounds(keyboardTabs),...[...keyboardTabs.children].map(bounds)],
                     };
                 },route,selector,controlScope,control,second,key));
                 row.capture=id+"-"+width+".png";
@@ -211,10 +219,45 @@ module.exports = async (win, root, log) => {
         await auditWait(()=>document.activeElement===option,"retorno ao acionador");
         return {key:"W",choices:field.options.length,writeBlocked,restoredFocus:document.activeElement===option};
     });
+    await check("keyboardTransitions",async()=>{
+        (await auditNav("键盘设置")).click();
+        const boardSelector=".x98-keyboard-visual svg.x98-board";
+        await auditQuery(boardSelector+".x98-star-black");
+        const results=[];
+        for(const label of ["Mapeamento","Acionamento","Teclas avançadas","Mapeamento","Acionamento","Teclas avançadas",
+            "Mapeamento","Acionamento","Teclas avançadas","Mapeamento","Camada Fn","Mapeamento"]){
+            const tab=await auditText(await auditQuery(".x98-keyboard-tabs"),label);
+            if(tab.getAttribute("aria-current")==="page")continue;
+            const before=document.querySelector(boardSelector);
+            const started=performance.now();
+            const selector=boardSelector+".x98-star-black";
+            let unsettledFrames=0,framesWithoutBoard=0;
+            tab.click();
+            let after;
+            for(let i=0;i<90;i++){
+                await new Promise(requestAnimationFrame);
+                const selected=document.querySelector('.x98-keyboard-tabs [aria-current="page"]');
+                after=selected?.textContent.trim()===label&&document.querySelector(selector);
+                if(after)break;
+                unsettledFrames++;
+                if(!document.querySelector(selector)&&!document.querySelector(".x98-board-transition-art"))framesWithoutBoard++;
+            }
+            if(!after)throw new Error("Teclado ausente em "+label);
+            results.push({label,sameBoard:before===after,unsettledFrames,framesWithoutBoard,ms:Math.round(performance.now()-started)});
+        }
+        return {results,recreated:results.filter(item=>!item.sameBoard).length,
+            unsettledFrames:results.reduce((sum,item)=>sum+item.unsettledFrames,0),
+            framesWithoutBoard:results.reduce((sum,item)=>sum+item.framesWithoutBoard,0)};
+    });
     await check("lightingZones",async()=>{
         (await auditNav("灯光设置")).click();
         (await auditText(await auditQuery(".x98-light-page"),"Estúdio RGB")).click();
-        (await auditText(await auditQuery(".x98-rgb-editor-stage"),"Zonas e preenchimentos")).click();
+        const brush=await auditQuery(".x98-rgb-edit-tools");
+        const zones=await auditText(brush,"Zonas e preenchimentos");
+        const board=await auditQuery(".x98-rgb-editor-stage .x98-rgb-board");
+        const underBoard=zones.getBoundingClientRect().top>=board.getBoundingClientRect().bottom;
+        const nextToClear=zones.previousElementSibling?.textContent.trim()==="Limpar pintura";
+        zones.click();
         const dialog=await auditQuery(".x98-zone-studio[open]");
         for(const code of ["KeyA","KeyS","KeyD"]){
             (await auditQuery('.x98-zone-keys button[aria-label="'+code+'"]')).click();
@@ -223,7 +266,32 @@ module.exports = async (win, root, log) => {
         const ready=!apply.disabled;
         if(ready)apply.click();
         await auditWait(()=>!dialog.open,"retorno à prévia de pintura");
-        return {chosen:3,appliedPreview:ready,physicalWrite:false};
+        return {chosen:3,appliedPreview:ready,underBoard,nextToClear,physicalWrite:false};
+    });
+    await check("layerReadPreview",async()=>{
+        (await auditNav("x98-home")).click();
+        await auditQuery(".x98-home");
+        (await auditNav("灯光设置")).click();
+        (await auditText(await auditQuery(".x98-light-page"),"Estúdio RGB")).click();
+        const face=await auditWait(()=>document.querySelector('.x98-star-black .x98-studio-ink [data-paint-key="KeyW"]'),"prévia de W");
+        const device=auditState.getCurrentDevice(),editor=device.灯效编辑;
+        const color=face.getAttribute("fill")==="#02a8d1"?0xfe2070:0x02a8d1;
+        const expected="#"+color.toString(16).padStart(6,"0");
+        const frames=[...editor.灯效rgb_frames];
+        try{
+            auditState.eventStarted=true;
+            editor.读取自定义层="ing_调用中";
+            await auditWait(()=>auditState.eventStarted&&editor.读取自定义层==="ing_调用中","início da leitura simulada");
+            await new Promise(resolve=>setTimeout(resolve,140));
+            editor.灯效rgb_frames.splice(0,1,{allKey:[{key:"KeyW",rgb:color}],delay:0});
+            editor.读取自定义层="none_调用结束";
+            await auditWait(()=>face.getAttribute("fill")===expected,"cor lida na mesma prévia");
+            return {sameBoard:face.isConnected,painted:face.hasAttribute("data-painted"),color:face.getAttribute("fill")};
+        }finally{
+            editor.灯效rgb_frames.splice(0,editor.灯效rgb_frames.length,...frames);
+            auditState.eventStarted=false;
+            editor.读取自定义层="none_调用结束";
+        }
     });
     await check("studioIntensity",async()=>{
         (await auditNav("灯光设置")).click();
@@ -292,6 +360,47 @@ module.exports = async (win, root, log) => {
         }
         return {viewport:innerWidth,rootOverflow:root.scrollWidth-root.clientWidth,
             rootVertical:root.scrollHeight-root.clientHeight,scrollers};
+    });
+    await check("sharedSwitchPanel",async()=>{
+        const shapes=[];
+        for(const route of ["x98-test","x98-calibration"]){
+            if(!document.querySelector('[data-page="'+route+'"]'))(await auditNav("更多")).click();
+            (await auditNav(route)).click();
+            const panel=await auditQuery(".x98-live-test .x98-course-bench");
+            await auditWait(()=>panel.querySelector(".x98-course-switch svg")&&panel.querySelector(".x98-native-gauge svg"),"switch e régua");
+            shapes.push({title:panel.querySelector("h2").textContent,
+                labels:[...panel.querySelectorAll("dt")].map(element=>element.textContent),
+                gaugeCount:panel.querySelectorAll(".x98-native-gauge").length});
+        }
+        return {shared:JSON.stringify(shapes[0])===JSON.stringify(shapes[1]),shapes};
+    });
+    await check("controlGroups",async()=>{
+        const shape=el=>{
+            const {height}=el.getBoundingClientRect(),css=getComputedStyle(el);
+            return [Math.round(height),css.borderTopLeftRadius];
+        };
+        (await auditNav("灯光设置")).click();
+        (await auditText(await auditQuery(".x98-light-page"),"Efeitos")).click();
+        const panel=await auditQuery(".x98-effect-preview-panel");
+        const action=panel.querySelector(".x98-effect-apply button");
+        const board=await auditQuery(".x98-effect-preview-panel svg.x98-preview-board");
+        const hint=panel.querySelector(".x98-preview-key-hint");
+        const settings=await auditQuery(".x98-effect-workbench .x98-light-settings");
+        const effects={actionGap:Math.round(board.getBoundingClientRect().top-action.getBoundingClientRect().bottom),
+            hintGap:Math.round(settings.getBoundingClientRect().top-hint.getBoundingClientRect().bottom)};
+        (await auditText(await auditQuery(".x98-light-page"),"Estúdio RGB")).click();
+        const studio=await auditQuery(".x98-rgb-editor-stage");
+        const controls=[...studio.querySelectorAll(".x98-rgb-brush-mode label,.x98-rgb-brush-actions > button,.x98-rgb-brush-palette .x98-rgb-brush-color")]
+            .filter(auditVisible).map(el=>({label:el.textContent.trim()||"Cor do pincel",shape:shape(el)}));
+        (await auditNav("更多")).click();
+        const updates=await auditQuery("#x98-device-updates");
+        const rows=[...updates.querySelectorAll(".x98-version-action")].map(el=>{
+            const r=el.getBoundingClientRect();
+            return {label:el.textContent.trim(),bounds:[Math.round(r.left),Math.round(r.width)],shape:shape(el)};
+        });
+        return {effects,controls,rows,
+            consistentStudioControls:controls.length===6&&new Set(controls.map(el=>el.shape.join("/"))).size===1,
+            alignedDeviceActions:rows.length>=2&&new Set(rows.map(el=>[...el.bounds,...el.shape].join("/"))).size===1};
     });
     await check("profileImportDoors",async()=>{
         (await auditNav("本地配置")).click();

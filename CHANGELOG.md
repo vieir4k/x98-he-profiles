@@ -1,5 +1,22 @@
 # Histórico de mudanças / Changelog
 
+## v1.4.0
+
+- Calibração e Teste rápido compartilham o painel Curso do switch com visualização 3D, régua e leitura do curso.
+- As abas de Teclado reaproveitam o diagrama entre Mapeamento, Acionamento e Teclas avançadas. O app prepara a Camada Fn em segundo plano e reutiliza a imagem Star Black.
+- A visualização da atividade atualiza somente as teclas cujos estados mudaram.
+- Os guias em português e inglês receberam capturas da interface atual.
+
+## v1.3.3
+
+- Mapeamento, Acionamento, Teclas avançadas e Camada Fn usam o mesmo tamanho de teclado e a mesma barra de navegação.
+- Zonas e preenchimentos fica na barra de ferramentas abaixo do teclado no Estúdio RGB.
+
+## v1.3.2
+
+- Ações, campos e modos de edição passam a compartilhar altura, espaçamento e arredondamento. A prévia de Efeitos e as linhas de Dispositivo ganham áreas próprias para seus controles.
+- Ler camada atualiza as cores na prévia do Estúdio RGB assim que a leitura termina.
+
 ## v1.3.1
 
 - As prévias e o Teste rápido deixam de exibir um contorno externo ao pressionar teclas. A navegação por teclado continua com indicação de foco.

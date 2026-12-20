@@ -821,31 +821,45 @@ export function mountX98Activity(board) {
     }),false);
     board.classList.add("x98-activity-board");
     const root=board.firstElementChild,keys=previewBoardKeys(root);
-    let previous=new Set(),previousCompleted=new Set();
+    let previous=new Map(),previousCompleted;
     return ({pressed,testing,actuation,completed})=>{
         const registered=new Set(pressed);
         const current=new Set([...registered,...(actuation?.keys()??[])]);
-        const nextCompleted=completed??new Set();
-        for(const code of previousCompleted)if(!nextCompleted.has(code))keys.get(code)?.node.removeAttribute("data-calibrated");
-        for(const code of nextCompleted)if(!previousCompleted.has(code))keys.get(code)?.node.setAttribute("data-calibrated","");
-        previousCompleted=nextCompleted;
-        board.dataset.testing=String(testing);
-        for(const code of previous)if(!current.has(code)){
+        if(previousCompleted!==completed){
+            for(const code of previousCompleted??[])if(!completed?.has(code))keys.get(code)?.node.removeAttribute("data-calibrated");
+            for(const code of completed??[])if(!previousCompleted?.has(code))keys.get(code)?.node.setAttribute("data-calibrated","");
+            previousCompleted=completed;
+        }
+        if(board.dataset.testing!==String(testing))board.dataset.testing=String(testing);
+        for(const code of previous.keys())if(!current.has(code)){
             const key=keys.get(code)?.node;
-            key?.removeAttribute("data-down");
-            key?.removeAttribute("data-actuated");
+            if(key){
+                key.removeAttribute("data-down");
+                key.removeAttribute("data-actuated");
+                key.style.removeProperty("--x98-key-depth");
+            }
+            previous.delete(code);
         }
         for(const code of current){
-            const view=keys.get(code),key=view?.node,motion=actuation?.get(code);
+            const view=keys.get(code),key=view?.node;
             if(!key)continue;
-            if(motion){
-                x98KeycapOverlay(root,view);
-                key.style.setProperty("--x98-key-depth",`${motion.keycap}px`);
-            }else key.style.removeProperty("--x98-key-depth");
-            key.setAttribute("data-down","");
-            key.toggleAttribute("data-actuated",registered.has(code));
+            const depth=actuation?.get(code)?.keycap;
+            const down=registered.has(code);
+            let last=previous.get(code);
+            if(!last){
+                key.setAttribute("data-down","");
+                last={depth:undefined,down:false};
+                previous.set(code,last);
+            }
+            if(last.depth!==depth){
+                if(depth!==undefined){
+                    x98KeycapOverlay(root,view);
+                    key.style.setProperty("--x98-key-depth",`${depth}px`);
+                }else key.style.removeProperty("--x98-key-depth");
+                last.depth=depth;
+            }
+            if(last.down!==down){key.toggleAttribute("data-actuated",down);last.down=down}
         }
-        previous=current;
     };
 }
 

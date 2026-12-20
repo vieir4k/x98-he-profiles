@@ -1,5 +1,5 @@
 @{
-    Version = '1.3.1'
+    Version = '1.4.0'
     Channel = 'stable'
     DriverVersion = '3.1.12'
     DeviceId = 2964

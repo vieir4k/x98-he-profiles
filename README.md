@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Histórico de mudanças](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
-Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, testada no X98 HE com ID interno **2964**. O projeto contém o instalador da modificação, JavaScript e CSS. Use a instalação oficial do fabricante como base.
+Interface em português para configurar o **Attack Shark X98 HE** no Windows. Gerencie os quatro perfis do teclado, ajuste a atuação magnética e o Rapid Trigger, remapeie teclas e pinte a iluminação por tecla. O instalador aplica a modificação ao **Attack Shark Driver v4 3.1.12** para o modelo de ID interno **2964**.
 
 ## Baixar o instalador para Windows
 
@@ -16,7 +16,7 @@ Modificação independente para o Attack Shark Driver v4 **3.1.12** no Windows, 
 
 Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **Restaurar driver original**. O instalador confere o SHA-256 dos arquivos originais e guarda cópias para a restauração. Uma atualização oficial pode substituir a modificação. O executável é distribuído sem assinatura digital.
 
-![Switches magnéticos e ajustes de Rapid Trigger](docs/images/switches.png)
+![Painel inicial do X98 HE com atalhos para mapeamento, acionamento, RGB e macros](docs/images/home.png)
 
 ## Como navegar
 
@@ -33,7 +33,7 @@ Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **
 - **Salvar no teclado** grava os ajustes do app no slot ativo e guarda uma cópia local. **Aplicar no teclado** grava a cópia pendente. Para renomear, clique no título do perfil. **Mais → Salvar só no PC** captura o perfil sem regravá-lo. Por USB, inclui o efeito e a pintura da camada ativa quando disponíveis. Outras camadas RGB, animações e Fn ficam fora do arquivo.
 - **Fn + F1–F4**. Consulte as atribuições em **Camada Fn** e confirme a alteração. O primeiro uso mantém a configuração do usuário. Desligar a troca de perfis restaura as quatro funções originais.
 - Com o app aberto e o teclado conectado por USB, cada slot guarda o efeito RGB e a pintura da camada ativa. No primeiro uso, os quatro slots partem do RGB atual. Ao trocar de perfil, o app aplica os ajustes do slot escolhido.
-- **Mais → Restaurar padrões do slot** restaura o nome, as quatro camadas, os ajustes magnéticos e a iluminação do slot ativo por USB. Sem uma referência de fábrica compatível, o painel usa os padrões do driver e o primeiro efeito, Onda multicolorida. Os demais slots, Fn e a taxa USB são preservados. O reset em Configurações afeta todo o teclado.
+- **Mais → Restaurar padrões do slot** restaura o nome, as quatro camadas, os ajustes magnéticos e a iluminação do slot ativo por USB. Sem uma referência de fábrica compatível, o painel usa os padrões do driver e o primeiro efeito, Onda multicolorida. Os demais slots, Fn e a taxa USB são preservados. **Dispositivo → Restaurar teclado de fábrica** afeta todo o teclado.
 - Com a conta conectada, use **Publicar** no perfil selecionado para compartilhar os mapeamentos, ajustes magnéticos e o RGB presente no backup. A confirmação informa se o backup inclui RGB.
 - **Recuperar após formatar o PC**. Instale o driver com a modificação, conecte o X98 HE por USB e entre na mesma conta. Em **Perfis**, ative o slot de destino. Abra **Minhas publicações → Usar no slot ativo**, confira os nomes e o número do slot e confirme em **Aplicar no teclado**. O app também salva uma cópia local. Uma publicação sem RGB preserva a iluminação. O perfil precisa continuar disponível na Comunidade, onde publicações podem ser vistas por outras pessoas.
 - Em **Importar → Explorar a Comunidade**, baixe um perfil. Em **Importar**, selecione o download e confira o destino. A lixeira remove apenas o download do PC.
@@ -45,17 +45,23 @@ Exporte os backups antes de formatar ou limpar os dados do app. O painel aceita 
 - Ative o slot por USB. Abra **Mais → Revisar cópia do PC** para revisar as diferenças. Cancele para sair ou confirme em **Aplicar no teclado**.
 - Ao confirmar, o app relê o slot e guarda a versão anterior antes de escrever. **Histórico** mantém até três versões por slot no PC. Ative o slot original, escolha **Revisar e recuperar** e confira a comparação. O histórico segue a mesma confirmação de gravação. Fn e outras camadas RGB ficam fora dessa cópia.
 - Em **Dispositivo → Conexão USB**, confira a taxa de comunicação e os dados de diagnóstico do teclado.
-- Em **Dispositivo → Teste rápido**, pressione teclas para conferir a leitura e a simultaneidade. Em **Dispositivo → Calibração**, acompanhe o progresso por tecla.
+- Em **Dispositivo → Teste rápido**, pressione teclas para conferir a leitura e a simultaneidade. Em **Dispositivo → Calibração**, acompanhe o progresso por tecla e veja o curso estimado no mesmo painel 3D usado pelo Teste rápido.
 
-[Comparação de recuperação](docs/images/priority-recovery.png) · [Diagnóstico USB](docs/images/priority-usb.png) · [Teste rápido](docs/images/priority-quick-test.png)
+[Conexão USB](docs/images/priority-usb.png) · [Teste rápido](docs/images/priority-quick-test.png) · [Calibração](docs/images/calibration.png)
 
 ## Telas
 
-| Editor RGB | Perfis do teclado |
+| Mapeamento | Acionamento e Rapid Trigger |
+| --- | --- |
+| ![Teclado Star Black e inspetor de atribuições](docs/images/mapping.png) | ![Teclado e ajustes de acionamento](docs/images/switches.png) |
+
+| Estúdio RGB | Perfis do teclado |
 | --- | --- |
 | ![Prévia RGB com ferramentas de cor e camada](docs/images/rgb.png) | ![Quatro slots e ações de backup](docs/images/profiles.png) |
 
-[Mais capturas](docs/images) · [Editor RGB em janela menor](docs/images/rgb-compact.png)
+[Efeitos RGB](docs/images/lighting.png) · [Estúdio RGB em janela menor](docs/images/rgb-compact.png) · [Configurações](docs/images/settings.png)
+
+Capturas da versão 1.4.0 em modo protegido, com perfis de demonstração.
 
 No **Estúdio RGB**, escolha um **Perfil de jogo** como CS2, LoL ou Valorant para pintar as teclas sugeridas. Em **Zonas e preenchimentos**, selecione grupos como WASD ou as setas. Use **Salvar em Meus trabalhos** para guardar a pintura no PC.
 
@@ -71,4 +77,4 @@ O tema adapta os componentes e tokens do shadcn/ui ao React embarcado no driver.
 
 ## Desempenho
 
-No PC usado para validar o driver, a mediana para abrir **Switches magnéticos** caiu de **1.285 ms para 83 ms** em cinco entradas por versão. As 30 trocas consecutivas do menu lateral foram concluídas. A medição cobre a interface e os tempos variam por máquina. Veja os [resultados e o método](REVISAO.md).
+Na mesma máquina, a mediana de 11 trocas entre as abas de **Teclado** caiu de **125 ms na 1.3.3 para 50 ms na 1.4.0**. O roteiro mediu do clique até a aba ativa e o diagrama Star Black estarem prontos, numa janela de 1.400 × 900 em modo protegido. A medição cobre a interface. O [benchmark histórico](BENCHMARK.md) descreve os ensaios de versões anteriores.

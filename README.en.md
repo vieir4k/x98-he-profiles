@@ -2,7 +2,7 @@
 
 [Português](README.md) · [Changelog](CHANGELOG.md) · [Benchmark](BENCHMARK.md)
 
-Independent modification for Attack Shark Driver v4 **3.1.12** on Windows, tested on the X98 HE with internal device ID **2964**. This project contains the patch installer, JavaScript, and CSS. Install the official driver separately.
+Windows interface for configuring the **Attack Shark X98 HE**. Manage its four onboard profiles, tune magnetic actuation and Rapid Trigger, remap keys, and paint per-key lighting. Setup patches **Attack Shark Driver v4 3.1.12** for model ID **2964**.
 
 ## Download the Windows installer
 
@@ -16,7 +16,7 @@ Independent modification for Attack Shark Driver v4 **3.1.12** on Windows, teste
 
 To remove the patch, quit the driver, open the same `.exe`, and choose **Restaurar driver original** (Restore original driver). Setup checks the original file hashes and keeps copies for rollback. An official update can overwrite the patch. The executable is unsigned.
 
-![Magnetic switch settings and Rapid Trigger controls](docs/images/switches.png)
+![X98 HE dashboard with shortcuts to mapping, actuation, RGB lighting, and macros](docs/images/home.png)
 
 ## Workspace
 
@@ -33,7 +33,7 @@ To remove the patch, quit the driver, open the same `.exe`, and choose **Restaur
 - **Salvar no teclado** saves app settings to the active slot and keeps a local copy. **Aplicar no teclado** writes the pending copy. Click the profile title to rename. **Mais → Salvar só no PC** captures the profile locally, including the current effect and active RGB layer when available over USB. Other layers, animations and Fn are excluded.
 - **Fn + F1–F4**. Review the bindings in the Fn layer before confirming a change. The first connection preserves existing bindings. Turning off profile switching restores the original actions.
 - Keep the app open and the keyboard connected over USB to use separate RGB settings per slot. The four slots start with the current RGB on first use. Switching profiles reapplies the selected slot’s effect and active per-key lighting layer.
-- **Mais → Restaurar padrões do slot** resets the name, four layers, magnetic settings and lighting of the active USB slot. Without a matching factory reference, it uses the driver defaults and its first lighting preset, multicolor Wave. Other slots, Fn and polling rate are preserved. The reset in Settings affects the entire keyboard.
+- **Mais → Restaurar padrões do slot** resets the name, four layers, magnetic settings and lighting of the active USB slot. Without a matching factory reference, it uses the driver defaults and its first lighting preset, multicolor Wave. Other slots, Fn and polling rate are preserved. **Dispositivo → Restaurar teclado de fábrica** affects the entire keyboard.
 - While signed in, use **Publicar** on a backup to share key mappings, magnetic settings, and any RGB included in the backup. The confirmation shows whether RGB is included.
 - **After reinstalling Windows**, install the driver and mod, connect the X98 HE via USB and sign in with the same account. Activate the destination slot in **Perfis** and choose **Minhas publicações → Usar no slot ativo**. Check the profile and slot, then confirm with **Aplicar no teclado**. A local copy is saved. Profiles without RGB preserve the current lighting. The post must still exist and may be visible to other users.
 - Download a profile via **Importar → Explorar a Comunidade**. In **Importar**, select a download and review its destination. The trash button only deletes the local download.
@@ -45,17 +45,23 @@ Export backups before reinstalling Windows or clearing app data. The panel accep
 - With the slot active over USB, use **Mais → Revisar cópia do PC**. Review differences, then cancel or choose **Aplicar no teclado**.
 - The app checks the slot again and saves its previous contents before writing. **Histórico** keeps up to three versions per slot on the PC. Activate the original slot and choose **Revisar e recuperar**. Recovery uses the same confirmation flow. The snapshot covers the active RGB effect when readable. Other lighting and Fn layers are outside its scope.
 - Open **Dispositivo → Conexão USB** to check the keyboard's polling rate and diagnostic details.
-- Open **Dispositivo → Teste rápido** to check key input and simultaneous presses. Open **Dispositivo → Calibração** to follow calibration progress for each key.
+- Open **Dispositivo → Teste rápido** to check key input and simultaneous presses. Open **Dispositivo → Calibração** to follow per-key calibration progress and see estimated travel in the same 3D panel.
 
-[Recovery preview](docs/images/priority-recovery.png) · [USB diagnostics](docs/images/priority-usb.png) · [Quick test](docs/images/priority-quick-test.png)
+[USB connection](docs/images/priority-usb.png) · [Quick Test](docs/images/priority-quick-test.png) · [Calibration](docs/images/calibration.png)
 
 ## Screens
 
-| RGB editor | Keyboard profiles |
+| Key mapping | Actuation and Rapid Trigger |
+| --- | --- |
+| ![Star Black keyboard with the key assignment inspector](docs/images/mapping.png) | ![Keyboard and actuation controls](docs/images/switches.png) |
+
+| RGB Studio | Keyboard profiles |
 | --- | --- |
 | ![RGB preview with color and layer controls](docs/images/rgb.png) | ![Four onboard slots and backup actions](docs/images/profiles.png) |
 
-[More screenshots](docs/images) · [RGB editor in a smaller window](docs/images/rgb-compact.png)
+[RGB effects](docs/images/lighting.png) · [RGB Studio in a smaller window](docs/images/rgb-compact.png) · [Settings](docs/images/settings.png)
+
+Screenshots show version 1.4.0 in protected mode with sample profiles.
 
 In **RGB Studio**, choose a game preset such as CS2, LoL or Valorant to paint the suggested keys. Use the zones and fills menu for groups such as WASD or arrow keys. Save the painting under **My Works** to keep a copy on the PC.
 
@@ -71,4 +77,4 @@ The theme adapts shadcn/ui components and tokens to the bundled React runtime. S
 
 ## Performance
 
-On the validation PC, median time to open **Magnetic Switches** fell from **1,285 ms to 83 ms** over five entries per build. All 30 consecutive sidebar switches completed. These measurements describe the driver interface and vary by PC. See the [results and measurement method](REVISAO.md).
+On the same PC, the median of 11 **Keyboard** tab switches fell from **125 ms in 1.3.3 to 50 ms in 1.4.0**. The test measured from click to the active tab and Star Black diagram being ready in a 1,400 × 900 window in protected mode. This measures interface performance. The [historical benchmark](BENCHMARK.md) covers previous releases.
