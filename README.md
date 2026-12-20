@@ -16,6 +16,8 @@ Interface em português para configurar o **Attack Shark X98 HE** no Windows. Ge
 2. Feche o driver, inclusive na bandeja do Windows. Na página **Releases**, o arquivo fica em **Assets → X98-HE-Profiles-Setup.exe**.
 3. Abra o `.exe`, clique em **Instalar ou atualizar** e reabra o driver quando terminar.
 
+Em **Configurações**, ative **Iniciar com o Windows** para que o app entre direto na bandeja ao fazer login.
+
 Para remover a modificação, feche o driver e abra o mesmo `.exe`. Clique em **Restaurar driver original**. O instalador confere o SHA-256 dos arquivos originais e guarda cópias para a restauração. Uma atualização oficial pode substituir a modificação. O executável é distribuído sem assinatura digital.
 
 ![Painel inicial do X98 HE com atalhos para mapeamento, acionamento, RGB e macros](docs/images/home.png)

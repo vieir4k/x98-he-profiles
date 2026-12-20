@@ -16,6 +16,8 @@ Windows interface for configuring the **Attack Shark X98 HE**. Manage its four o
 2. Quit the driver, including from the Windows notification area. On **Releases**, choose **Assets → X98-HE-Profiles-Setup.exe**.
 3. Run the `.exe`, choose **Instalar ou atualizar** (Install or update), and reopen the driver when setup finishes.
 
+In **Settings**, turn on **Start with Windows** to launch the app directly into the notification area when you sign in.
+
 To remove the patch, quit the driver, open the same `.exe`, and choose **Restaurar driver original** (Restore original driver). Setup checks the original file hashes and keeps copies for rollback. An official update can overwrite the patch. The executable is unsigned.
 
 ![X98 HE dashboard with shortcuts to mapping, actuation, RGB lighting, and macros](docs/images/home.png)

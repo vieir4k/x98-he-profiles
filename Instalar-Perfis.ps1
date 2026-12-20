@@ -34,7 +34,10 @@ $geometryPath = Join-Path $AppRoot 'dist\js\3ce44458.js'
 $keyboardRtPath = Join-Path $AppRoot 'dist\js\4bd6fab6.js'
 $featurePath = Join-Path $AppRoot 'dist\js\perfis-x98he.mjs'
 $stylePath = Join-Path $AppRoot 'dist\assets\perfis-x98he.css'
+$desktopRelative = 'dist-electron/main.js'
+$desktopPath = Join-Path $AppRoot $desktopRelative
 $backupPath = Join-Path $AppRoot 'perfil-x98he-original'
+$originalDesktop = Join-Path $backupPath 'main.js'
 $originalIndex = Join-Path $backupPath 'index.html'
 $originalBundle = Join-Path $backupPath 'index.b078bf5f.js'
 $originalFn = Join-Path $backupPath '67e4ec02.js'
@@ -51,6 +54,7 @@ $lightingHash = '113EC88DE72D9AA54C09A3E7A08379366CC0DFD1D9F8348FDA6A6A15A70482E
 $communityHash = '8E13ADBCF900A65F102CFFAB2E7418C80C0A671574A5B6E36642F646B8F9992C'
 $geometryHash = '9781FA1D064A30BD35DA8030E8EE7BBBE4F4B2561988C84083BD92903F70736B'
 $keyboardRtHash = '5022CC2E70FB0C4AF00A386C569286BE8F52CB573FC44AD94CDB61BC912AAA65'
+$desktopHash = '91ED0FA9098719504306C27036A14C6D52DC029AD8E72ECB1C57519AE344C0AE'
 $encoding = New-Object System.Text.UTF8Encoding($false)
 
 function Assert-Hash([string]$Path, [string]$Hash) {
@@ -72,6 +76,18 @@ function Replace-Once([string]$Content, [string]$Pattern, [string]$Replacement) 
         throw 'A estrutura da interface nao corresponde a versao esperada.'
     }
     return $Content.Substring(0, $first) + $Replacement + $Content.Substring($first + $Pattern.Length)
+}
+
+function Restore-DesktopLoginCommand([string]$Executable) {
+    $installed = Join-Path $env:LOCALAPPDATA 'Programs\Attack Shark Driver v4\Attack Shark Driver v4.exe'
+    if ($Executable -ne $installed) { return }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $name = 'electron.app.Attack Shark Driver v4'
+    $command = (Get-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue).$name
+    $quoted = '"' + $Executable + '"'
+    if ($command -in @("$quoted --x98-start-in-tray","$Executable --x98-start-in-tray")) {
+        Set-ItemProperty -LiteralPath $key -Name $name -Value $Executable
+    }
 }
 
 $pages = @(
@@ -99,12 +115,16 @@ $targets = [ordered]@{}
 foreach ($relative in $base.Keys) { $targets.Add($relative,(Join-Path $AppRoot ('dist/' + $relative))) }
 $targets.Add('js/perfis-x98he.mjs',$featurePath)
 $targets.Add('assets/perfis-x98he.css',$stylePath)
-foreach ($path in @($AppRoot,(Join-Path $AppRoot 'dist'),(Join-Path $AppRoot 'dist/js'),(Join-Path $AppRoot 'dist/assets'),$backupPath) + @($targets.Values)) {
+$desktopTargets = [ordered]@{}
+foreach ($relative in $targets.Keys) { $desktopTargets.Add($relative,$targets[$relative]) }
+$desktopTargets.Add($desktopRelative,$desktopPath)
+foreach ($path in @($AppRoot,(Join-Path $AppRoot 'dist'),(Join-Path $AppRoot 'dist/js'),(Join-Path $AppRoot 'dist/assets'),(Split-Path -Parent $desktopPath),$backupPath) + @($desktopTargets.Values)) {
     Assert-X98NoLink $path
 }
 $parent = Split-Path -Parent (Split-Path -Parent $AppRoot)
-if ((Test-Path -LiteralPath (Join-Path $parent 'Attack Shark Driver v4.exe')) -and
-    (Get-Process -Name 'Attack Shark Driver v4' -ErrorAction SilentlyContinue)) {
+$driverExe = Join-Path $parent 'Attack Shark Driver v4.exe'
+$hasDriverExe = Test-Path -LiteralPath $driverExe -PathType Leaf
+if ($hasDriverExe -and (Get-Process -Name 'Attack Shark Driver v4' -ErrorAction SilentlyContinue)) {
     throw 'Feche o Attack Shark Driver pela bandeja antes de alterar a instalação.'
 }
 
@@ -124,6 +144,8 @@ if (Test-Path -LiteralPath $metaPath) {
 }
 $pending = Join-Path $AppRoot 'x98-patch-pending'
 Restore-X98PatchTransaction $targets $pending
+$desktopPending = Join-Path $AppRoot 'x98-patch-desktop-pending'
+Restore-X98PatchTransaction $desktopTargets $desktopPending
 if ($Recuperar) { return }
 
 $views = @{}
@@ -3591,7 +3613,8 @@ function X98WindowPreferences({strings:t,start,setStart,hide}){
                     rowCopy(pt?"Idioma da interface":"Display language"),
                     d.jsx(ProfileX98Language,{disabled:v.宏编辑.isRecord!=="stop"})
                 ]}),
-                toggle(pt?"Iniciar com o Windows":t.开机启动,pt?"Abre o driver ao entrar no Windows.":"Opens the driver when you sign in to Windows.",start,setStart),
+                toggle(pt?"Iniciar com o Windows":t.开机启动,
+                    pt?"Inicia na bandeja ao entrar no Windows.":"Starts in the notification area when you sign in to Windows.",start,setStart),
                 toggle(pt?"Minimizar para a bandeja ao fechar":t.关闭时最小化到托盘不退出程序,
                     pt?"Mantém o driver na área de notificação.":"Keeps the driver in the notification area.",
                     tray,next=>{hide(next);setTray(next)})
@@ -7543,6 +7566,16 @@ $keyboard133['js/index.b078bf5f.js'] = '858C9A419D6359F5538C969F303D4811481B50B9
 $keyboard133['js/9a7b8830.js'] = '32222D1A9E48B546F68F94BC8932586A9D17FC508D99B1F924386FFE4BCA14EF'
 $keyboard133['js/perfis-x98he.mjs'] = '35C655053B9B49ECA94487A27ACF39057C3EF05DEC88BBB9396FFDA34CB1D91B'
 $publishedCandidates += $keyboard133
+$published140 = $keyboard133.Clone()
+$published140['assets/perfis-x98he.css'] = 'E17F716D7B25A61324181F94BF772A0E57E37FECA043423927F013F739D32EC2'
+$published140['js/index.b078bf5f.js'] = '20B05AD049E10F025D3C6272E9F6131E7632500637FBCA4891397BEA40F6F931'
+$published140['js/perfis-x98he.mjs'] = 'D13E73ADD739E71A156B24CA19D582CAD13CB3792D29EF12A0801BA9A00FC8FE'
+$publishedCandidates += $published140
+# Allow the tray preview that was installed before the 1.4.1 version bump.
+$trayPreview140 = $published140.Clone()
+$trayPreview140['assets/perfis-x98he.css'] = 'CEFABACBC5033088A54347A9D132BBEFEC9FED7192493B31122724E4700C08DC'
+$trayPreview140['js/index.b078bf5f.js'] = '864950F1B39E1182ABAF9B9FB7DC8694468BCB2FE15010CE2F29D61927F0F570'
+$publishedCandidates += $trayPreview140
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
     foreach ($relative in $targets.Keys) {
@@ -7631,11 +7664,59 @@ try {
     }
 } finally { $sha.Dispose() }
 if (!$publishedCandidates.Count -and !$cleanMatch -and !$priorMatch -and !$previousCandidateMatch -and !$receiptCandidateMatch -and !$readRateCandidateMatch -and !$rateEchoCandidateMatch -and !$p1CandidateMatch -and !$stableCandidateMatch -and !$previousRateMatch -and !$priorDiagnosticsMatch -and !$usbSummaryMatch -and !$quickTestCandidateMatch -and !$confirmedRateCandidateMatch -and !$globalRateCandidateMatch -and !$uxCandidateMatch -and !$calibrationCandidateMatch -and !$travelReportCandidateMatch -and !$calibrationResultCandidateMatch -and !$restructuredCandidateMatch -and !$layoutCandidateMatch -and !$referenceCandidateMatch -and !$starBlackCandidateMatch -and !$navigationCandidateMatch -and !$polishCandidateMatch -and !$panelsCandidateMatch -and !$calibrationNavCandidateMatch -and !$headerCandidateMatch -and !$auditCandidateMatch -and !$alignmentCandidateMatch -and !$perKeyPreviewCandidateMatch -and !$rgbCatalogCandidateMatch -and !$rgbStudioCandidateMatch -and !$boardFinishCandidateMatch -and !$rgbResponseCandidateMatch -and !$verifiedLayerCandidateMatch -and !$nativeStudioCandidateMatch -and !$currentMatch) { throw 'Os arquivos atuais não formam um conjunto conhecido. Confira a instalação original ou a cópia de recuperação.' }
-if ($Remover -and $cleanMatch) {
+$desktopClean = $true
+$desktopCurrent = $true
+$manageDesktop = $hasDriverExe -or [IO.File]::Exists($desktopPath) -or [IO.File]::Exists($originalDesktop)
+if ($manageDesktop) {
+    Assert-X98NoLink $originalDesktop
+    $desktopSource = if ([IO.File]::Exists($originalDesktop)) { $originalDesktop } else { $desktopPath }
+    Assert-Hash $desktopSource $desktopHash
+    $desktop = [IO.File]::ReadAllText($desktopSource)
+    $desktopLogin = @'
+
+const x98LoginArg = "--x98-start-in-tray";
+const x98Windows = d.platform === "win32";
+const x98QuotedPath = '"' + d.execPath + '"';
+const x98LoginOptions = { path: x98QuotedPath, args: [x98LoginArg] };
+const x98StartsInTray = x98Windows && d.argv.includes(x98LoginArg);
+
+function x98MigrateLoginItem() {
+    if (!x98Windows) return;
+    try {
+        if (t.app.getLoginItemSettings(x98LoginOptions).openAtLogin) return;
+        let legacy = t.app.getLoginItemSettings({ path: d.execPath });
+        if (!legacy.openAtLogin) legacy = t.app.getLoginItemSettings({ path: x98QuotedPath });
+        if (legacy.openAtLogin) {
+            t.app.setLoginItemSettings({
+                ...x98LoginOptions,
+                openAtLogin: true,
+                enabled: legacy.executableWillLaunchAtLogin
+            });
+        }
+    } catch (error) {
+        console.error("Could not update the Windows login item:", error);
+    }
+}
+
+'@
+    $desktop = Replace-Once $desktop 'd=require("process");' ('d=require("process");'+$desktopLogin)
+    $desktop = Replace-Once $desktop 'e.webContents.send("ready-to-show",!0),e&&e.show()' 'e.webContents.send("ready-to-show",!0),e&&!x98StartsInTray&&e.show()'
+    $desktop = Replace-Once $desktop 't.app.on("second-instance",(a,n,i)=>{e&&e.show()})' 't.app.on("second-instance",(a,n,i)=>{e&&!(x98Windows&&n.includes(x98LoginArg))&&e.show()})'
+    $desktop = Replace-Once $desktop 't.app.on("ready",()=>{' 't.app.on("ready",()=>{x98MigrateLoginItem();'
+    $desktop = Replace-Once $desktop 't.app.getLoginItemSettings().openAtLogin' 't.app.getLoginItemSettings(x98Windows?x98LoginOptions:void 0).openAtLogin'
+    $desktop = Replace-Once $desktop 't.app.setLoginItemSettings({openAtLogin:n,openAsHidden:!0,path:d.execPath})' 't.app.setLoginItemSettings(x98Windows?{...x98LoginOptions,openAtLogin:n}:{openAtLogin:n,openAsHidden:!0,path:d.execPath})'
+    $desktopBytes = $encode.GetBytes($desktop)
+    $desktopClean = (Get-X98Hash $desktopPath) -eq $desktopHash
+    $desktopCurrent = Test-X98CandidateText $desktopPath $desktopBytes
+    if (!$desktopClean -and !$desktopCurrent) { throw "Arquivo de inicialização inesperado: $desktopPath." }
+}
+
+if ($Remover -and $cleanMatch -and $desktopClean) {
+    Restore-DesktopLoginCommand $driverExe
     Write-Output 'A interface original já está presente.'
     return
 }
-if (!$Remover -and $currentMatch) {
+if (!$Remover -and $currentMatch -and $desktopCurrent) {
     Write-Output "X98 HE $releaseDisplay já está instalado e verificado."
     return
 }
@@ -7655,8 +7736,20 @@ foreach ($relative in $targets.Keys) {
     } elseif ($Remover) { $desired[$relative] = $null }
     else { $desired[$relative] = $generated[$relative] }
 }
-Invoke-X98PatchTransaction $targets $pending $desired
-if ($Remover) { Write-Output 'Interface original restaurada e verificada.' }
+if ($manageDesktop) {
+    if (![IO.File]::Exists($originalDesktop)) {
+        Set-X98File $originalDesktop ([IO.File]::ReadAllBytes($desktopPath))
+        Assert-Hash $originalDesktop $desktopHash
+    }
+    $desired[$desktopRelative] = if ($Remover) { [IO.File]::ReadAllBytes($originalDesktop) } else { $desktopBytes }
+    Invoke-X98PatchTransaction $desktopTargets $desktopPending $desired
+} else {
+    Invoke-X98PatchTransaction $targets $pending $desired
+}
+if ($Remover) {
+    Restore-DesktopLoginCommand $driverExe
+    Write-Output 'Interface original restaurada e verificada.'
+}
 else { Write-Output "X98 HE $releaseDisplay instalado e conferido." }
 } finally {
     if ($ownsGuard) { $guard.ReleaseMutex() }

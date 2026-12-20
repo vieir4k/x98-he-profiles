@@ -1,5 +1,10 @@
 # Histórico de mudanças / Changelog
 
+## v1.4.1
+
+- Com **Iniciar com o Windows** ativado, o app entra direto na bandeja ao fazer login. O ícone da bandeja e a abertura manual continuam exibindo a janela.
+- O primeiro uso após a atualização aproveita a preferência de inicialização do driver oficial.
+
 ## v1.4.0
 
 - Calibração e Teste rápido compartilham o painel Curso do switch com visualização 3D, régua e leitura do curso.
